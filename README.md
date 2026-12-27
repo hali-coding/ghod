@@ -1,2 +1,112 @@
 # ghod
-ghod (GitHub Open Dash): a dashboard for open pull requests, security findings, open issues and failed workflows
+
+ghod (GitHub Open Dash) is a dashboard for everything open across a GitHub user or organization:
+pull requests, issues, security findings and generated todos. It runs entirely in the browser. There is no server.
+
+## Try it
+
+Open `dist/index.html` after a build in a browser and enter a GitHub name. Public
+data needs no key. "Look around with sample data" shows every view with invented data.
+
+## Develop
+
+Needs Node 26.
+
+```sh
+npm install
+npm run dev      # development server
+npm test         # Vitest
+npm run lint     # Biome
+npm run build    # one self-contained file: dist/index.html
+```
+
+With [mise](https://mise.jdx.dev), `mise install` fetches the pinned Node version, and the same
+tasks run as `mise run dev`, `mise run test` and so on.
+
+The built file can be put on any static host.
+
+## Run with Docker
+
+```sh
+npm run site            # build the page into docker/site
+docker compose up -d    # http://localhost:8080
+docker compose down
+```
+
+After a code change, run `npm run site` again and reload the page. No restart is needed.
+
+nginx serves the built page, on this computer only. The container never sees keys or GitHub data:
+the browser talks to GitHub directly. Anything saved in the browser belongs to one address, so
+choices made in the opened file do not carry over to `localhost`.
+
+## Connect private repositories and security findings
+
+1. Open an account and choose **Add a key**.
+2. **Create API key on GitHub** opens GitHub's token page with the name, account, expiry and
+   read-only permissions filled in. Choose the repositories, generate the token and copy it.
+3. Paste it into ghod, which tests each kind of data and says what works.
+
+The key stays in the current tab unless "Remember on this device" is ticked, and is only sent to
+`api.github.com`. One key covers one account or organization.
+
+| Data              | Token permission (read) | Also needed                                                         |
+| ----------------- | ----------------------- | ------------------------------------------------------------------- |
+| Pull requests     | Pull requests           |                                                                     |
+| Issues            | Issues                  |                                                                     |
+| Dependabot alerts | Dependabot alerts       | Write access to the repository                                      |
+| Code scanning     | Code scanning alerts    | Write access; GitHub Code Security for private repositories         |
+| Secret scanning   | Secret scanning alerts  | Repository admin; GitHub Secret Protection for private repositories |
+
+An organization may have to approve the token first. Until then it reads public data only.
+
+## Limits
+
+- Without a key GitHub allows 60 requests an hour and 10 searches a minute, shared by everyone on
+  the same network. Opening an account takes 2 requests and 6 to 11 searches.
+- The newest 300 pull requests and 100 issues are read. Above 300, a repository shows issues and
+  pull requests as one number, because GitHub only reports them together.
+- A count that could not be read says why (needs a key, no access, off) and is never shown as 0.
+- Secret values are never requested or shown. GitHub leaves generic secret patterns out by default.
+
+## Repository order
+
+Repositories are sorted by open pull requests, then by code scanning findings, then by latest push.
+The list holds the 50 most recently pushed to, plus up to 30 others with open pull requests, until
+more are loaded.
+
+## Forks
+
+The **Forks** switch leaves forks out of every view, with their pull requests, issues, findings and
+todos. If the account has repositories that are not loaded yet, hiding forks uses one more search
+to find the rest. Above 100 stale pull requests, the stale total still includes forks.
+
+GitHub only marks repositories made with its Fork button. ghod also treats a public repository as a
+fork when it looks like a pushed copy: another owner has an older repository with the same name and
+description, more stars and at least 10. Descriptions under four words don't count. Hiding forks uses
+one search for up to six repositories to find these, and the browser remembers the answers. Private
+repositories are never searched for.
+
+To correct a guess, open the repository in ghod and choose **Treat as fork** or **Not a fork**. The
+choice is saved in the browser and wins over what ghod found.
+
+## Leave out a repository
+
+On GitHub, open the repository, click the gear next to **About** and add the topic `noghod`. ghod then
+leaves it out of every view and count, whatever the switches say. Refresh to see a change at once. If
+the account has repositories that are not loaded yet, one more search finds the ones to leave out.
+Totals above what ghod reads, such as more than 300 pull requests, can still include them.
+
+## Todos
+
+A todo is created when a pull request needs review, has failing checks, has changes requested, or is
+ready to merge, and for each critical or high finding. Pull requests quiet for 30 days are one todo.
+Without a username set, review and failing-check todos cover the last 14 days.
+
+For todos, the browser stores only priority and ignore. An ignored todo returns for a new reason, when a
+finding gets worse, or, with a key, when new commits are pushed.
+
+## Defaults that were guesses
+
+Dependabot pull requests are shown at first. "Most active" means most recently pushed to. Leaked
+secrets count as high severity, since GitHub gives them none. The day limits above are in
+`src/github/api.ts`.
