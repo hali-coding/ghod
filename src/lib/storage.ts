@@ -27,21 +27,29 @@ export interface Settings {
   theme: Theme;
   showDependabot: boolean;
   showForks: boolean;
+  /** Shows repositories that have the topic for leaving them out. */
+  showLeftOut: boolean;
   username: string;
   lastAccount: string;
+  /** Which defaults were in place when this was saved. */
+  version: number;
 }
 const DEFAULTS: Settings = {
   theme: 'system',
   showDependabot: true,
-  showForks: true,
+  showForks: false,
+  showLeftOut: false,
   username: '',
   lastAccount: '',
+  version: 2,
 };
 
-export const loadSettings = (): Settings => ({
-  ...DEFAULTS,
-  ...read<Partial<Settings>>(local, 'ghod:settings'),
-});
+export function loadSettings(): Settings {
+  const saved = read<Partial<Settings>>(local, 'ghod:settings') ?? {};
+  // Version 1 saved its default, forks shown, even for people who never touched the switch.
+  if (!saved.version) delete saved.showForks;
+  return { ...DEFAULTS, ...saved, version: DEFAULTS.version };
+}
 export const saveSettings = (settings: Settings) => write(local, 'ghod:settings', settings);
 
 export const loadChoices = (account: string): Choices =>
@@ -78,8 +86,8 @@ export function forgetKey(account: string) {
   write(local, `ghod:key:${id(account)}`, null);
 }
 
-/** Only public results are cached. Anything read with a key stays in memory. */
+/** The number goes up when the saved form changes. Only public results are cached. Anything read with a key stays in memory. */
 export const loadCache = <T>(name: string): { at: number; value: T } | null =>
-  read(session, `ghod:cache:${name.toLowerCase()}`);
+  read(session, `ghod:cache2:${name.toLowerCase()}`);
 export const saveCache = (name: string, value: unknown, at: number) =>
-  write(session, `ghod:cache:${name.toLowerCase()}`, { at, value });
+  write(session, `ghod:cache2:${name.toLowerCase()}`, { at, value });

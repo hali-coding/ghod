@@ -82,7 +82,7 @@ export function KeyDialog(props: KeyDialogProps) {
   return (
     <dialog
       ref={dialog}
-      className="key-dialog"
+      className="dialog key-dialog"
       aria-labelledby={`${id}-title`}
       onClose={props.onClose}
     >

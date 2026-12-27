@@ -4,10 +4,12 @@ import { matchItem } from '../lib/filter';
 import { plural, timeAgo } from '../lib/format';
 import type { Dashboard } from '../lib/load';
 import { repoHref, viewHref } from '../lib/route';
+import type { Running } from '../lib/running';
 import type { ShownTodo } from '../lib/todos';
 import { allInForks, type ForkState, ForkSwitch } from './ForkSwitch';
 import { ItemRow, RepoSelect, SearchBox } from './Items';
 import { Empty, Loading } from './Notice';
+import { RepoMarks } from './RepoMarks';
 import { Counters } from './ReposView';
 import { REASON_LABEL } from './TodosView';
 
@@ -17,6 +19,7 @@ export interface ViewProps {
   showDependabot: boolean;
   openKey: () => void;
   forks: ForkState;
+  running: Running;
 }
 
 const FIRST = 40;
@@ -26,6 +29,7 @@ export function PullsView({
   data,
   showDependabot,
   forks,
+  running,
   todos,
   onDependabot,
 }: ViewProps & { todos: ShownTodo[]; onDependabot: (show: boolean) => void }) {
@@ -126,7 +130,10 @@ export function PullsView({
           <ul className="rail-list repos">
             {data.repos.slice(0, 6).map((one) => (
               <li key={one.id}>
-                <a href={repoHref(account, one.name)}>{one.name}</a>
+                <span className="rail-repo">
+                  <a href={repoHref(account, one.name)}>{one.name}</a>
+                  <RepoMarks repo={one} running={running} />
+                </span>
                 <span className="meta">{one.pushedAt ? timeAgo(one.pushedAt) : 'No pushes'}</span>
                 <Counters repo={one} data={data} showDependabot={showDependabot} compact />
               </li>

@@ -1,26 +1,35 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { getForks, getHeadCommit, searchByName } from '../github/api';
-import { type Client, createClient, type Limits } from '../github/client';
+import { getForks, getHeadCommit, isLeftOut, isRunning, searchByName } from '../github/api';
+import { type Client, createClient, type Limits, RateLimitError } from '../github/client';
+import { pool } from '../github/findings';
 import type { Repo } from '../github/types';
 import { type Copies, canBeCopy, readOriginals, searchGroups } from './copies';
+import { includeLeftOut } from './forks';
 import {
   type Dashboard,
   EMPTY,
   isAbort,
   loadAccount,
+  loadFindings,
   loadMoreRepos,
   toProblem,
   type Update,
 } from './load';
 import { SAMPLE } from './route';
-import { sampleDashboard } from './sample';
+import { type Running, runCandidates } from './running';
+import { sampleDashboard, sampleRunning } from './sample';
 import { loadCache, loadCopies, saveCache, saveCopies } from './storage';
 import type { Choices } from './todos';
 
 const FRESH = 5 * 60_000;
 
 /** Reads one account, keeps public results for a few minutes, and exposes refresh and more. */
-export function useDashboard(account: string | null, key: string | null, username: string) {
+export function useDashboard(
+  account: string | null,
+  key: string | null,
+  username: string,
+  withLeftOut: boolean,
+) {
   const [data, setData] = useState<Dashboard>(EMPTY);
   const [limits, setLimits] = useState<Limits>({});
   const [waitingUntil, setWaitingUntil] = useState<number | null>(null);
@@ -32,6 +41,8 @@ export function useDashboard(account: string | null, key: string | null, usernam
   const latest = useRef(data);
   latest.current = data;
   const force = useRef(false);
+  const leftOutToo = useRef(withLeftOut);
+  leftOutToo.current = withLeftOut;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `turn` restarts the load on refresh.
   useEffect(() => {
@@ -68,15 +79,17 @@ export function useDashboard(account: string | null, key: string | null, usernam
       setReadAt(cached.at);
     } else {
       let result = EMPTY;
+      const at = Date.now();
       setData(EMPTY);
-      setReadAt(Date.now());
-      loadAccount(current, account, username || null, (change) => {
+      setReadAt(at);
+      const report: Update = (change) => {
         result = change(result);
         if (live) setData(result);
-      }).then(() => {
+      };
+      loadAccount(current, account, username || null, report, at, leftOutToo.current).then(() => {
         if (!live) return;
         if (!result.problem) {
-          if (!key) saveCache(cacheName, result, Date.now());
+          if (!key) saveCache(cacheName, result, at);
         } else if (result.problem.kind === 'limit' || result.problem.kind === 'offline') {
           // Older results beat an empty page, as long as the page says how old they are.
           if (cached) {
@@ -103,13 +116,27 @@ export function useDashboard(account: string | null, key: string | null, usernam
     const apply = update.current;
     setLoadingMore(true);
     try {
-      await loadMoreRepos(current, latest.current, apply);
+      await loadMoreRepos(current, latest.current, apply, leftOutToo.current);
     } catch (error) {
       if (!isAbort(error)) apply((value) => ({ ...value, problem: toProblem(error) }));
     } finally {
       setLoadingMore(false);
     }
   }, []);
+
+  // Their findings are not read while they are left out. Showing them asks for what is missing.
+  useEffect(() => {
+    const current = client.current;
+    if (!withLeftOut || !data.done || data.problem || !data.account || !current) return;
+    const unread = includeLeftOut(data).repos.filter(
+      (repo) => isLeftOut(repo) && !data.findings[repo.fullName],
+    );
+    if (unread.length === 0) return;
+    const apply = update.current;
+    loadFindings(current, data.account, unread, apply).catch((error) => {
+      if (!isAbort(error)) apply((value) => ({ ...value, problem: toProblem(error) }));
+    });
+  }, [withLeftOut, data]);
 
   return {
     data,
@@ -179,6 +206,59 @@ export function useCopies(client: Client | null, account: string, repos: Repo[],
   const complete = !client || candidates.every((repo) => repo.fullName in copies);
   return { copies, complete };
 }
+
+/**
+ * Which of the latest pushed to repositories had a workflow running. Costs one request for each,
+ * asked once per load: nothing polls, and results without a key are kept as long as the rest.
+ */
+export function useRunning(
+  client: Client | null,
+  account: string,
+  repos: Repo[],
+  readAt: number | null,
+) {
+  const [state, setState] = useState<{ client: Client | null; found: Running }>(() => ({
+    client: null,
+    found: account === SAMPLE ? sampleRunning() : {},
+  }));
+  const asked = useRef<{ client: Client; names: Set<string> } | null>(null);
+  const cacheName = `runs:${account}`;
+  const names = useMemo(
+    () => (client ? runCandidates(repos, client.hasToken).join('\n') : ''),
+    [client, repos],
+  );
+  useEffect(() => {
+    if (!client || !names) return;
+    // Each load has its own client.
+    if (asked.current?.client !== client) {
+      const cached = client.hasToken ? null : loadCache<Running>(cacheName);
+      const found = cached && cached.at === readAt ? cached.value : {};
+      asked.current = { client, names: new Set(Object.keys(found)) };
+      setState({ client, found });
+    }
+    const { names: known } = asked.current;
+    const unread = names.split('\n').filter((name) => !known.has(name));
+    for (const name of unread) known.add(name);
+    pool(unread, 6, async (name) => {
+      const running = await isRunning(client, name).catch((error) => {
+        if (error instanceof RateLimitError || isAbort(error)) throw error;
+        // Switched off, or not allowed by the key. Either way there is nothing to show.
+        return false;
+      });
+      setState((current) =>
+        current.client === client
+          ? { client, found: { ...current.found, [name]: running ? Date.now() : null } }
+          : current,
+      );
+    }).catch(() => undefined);
+  }, [client, names, cacheName, readAt]);
+  useEffect(() => {
+    if (state.client && !state.client.hasToken && state.client === client && readAt)
+      saveCache(cacheName, state.found, readAt);
+  }, [state, client, cacheName, readAt]);
+  return state.client === client ? state.found : NONE_RUNNING;
+}
+const NONE_RUNNING: Running = {};
 
 /** With a key, checks whether ignored pull requests have new commits. */
 export function useIgnoredCommits(client: Client | null, choices: Choices, enabled: boolean) {

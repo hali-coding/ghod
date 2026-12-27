@@ -10,6 +10,7 @@ import type {
   Severity,
 } from '../github/types';
 import type { Dashboard } from './load';
+import type { Running } from './running';
 
 /** Invented data for trying every view, including states a real account may not have. */
 const HOUR = 3_600_000;
@@ -27,6 +28,7 @@ const REPOS: [string, string, string | null, number, number, Partial<Repo>?][] =
   ['docs', 'Public documentation site', 'MDX', 150, 5],
   ['email-templates', 'Transactional email', 'HTML', 420, 0],
   ['vite', 'Our patched copy of Vite', 'TypeScript', 500, 0, { isFork: true }],
+  ['spike-notes', 'Throwaway experiments', 'TypeScript', 30, 0, { topics: ['noghod'] }],
   ['legacy-admin', 'Replaced by checkout-web', 'Ruby', 9000, 1, { isArchived: true }],
 ];
 
@@ -62,6 +64,11 @@ const LABELS: Record<string, string> = {
   performance: 'fbca04',
   idea: 'a2eeef',
 };
+
+export const sampleRunning = (now = Date.now()): Running => ({
+  [`${OWNER}/checkout-web`]: now,
+  [`${OWNER}/payments-api`]: now,
+});
 
 export function sampleDashboard(now = Date.now()): Dashboard {
   const ago = (hours: number) => new Date(now - hours * HOUR).toISOString();

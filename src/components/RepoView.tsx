@@ -10,6 +10,7 @@ import { FindingRow } from './FindingsView';
 import { ItemRow } from './Items';
 import { Empty, Loading } from './Notice';
 import type { ViewProps } from './PullsView';
+import { RepoMarks } from './RepoMarks';
 import { Counters, RepoTags, STATE_LABEL, TYPE_LABEL } from './ReposView';
 import { REASON_LABEL } from './TodosView';
 
@@ -53,6 +54,7 @@ export function RepoView({
   client,
   canMark,
   copies,
+  running,
   onMark,
 }: ViewProps & {
   name: string;
@@ -103,7 +105,8 @@ export function RepoView({
       </p>
       <div className="section-head">
         <h1>
-          {repo?.name ?? name} {repo && <RepoTags repo={repo} />}
+          {repo?.name ?? name} {repo && <RepoMarks repo={repo} running={running} />}{' '}
+          {repo && <RepoTags repo={repo} />}
         </h1>
         <div className="switches">
           {repo && canMark(repo.id) && (

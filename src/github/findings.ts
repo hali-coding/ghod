@@ -141,7 +141,7 @@ async function repoCell(client: Client, repo: string, type: FindingType): Promis
 }
 
 /** Runs jobs a few at a time, in order. */
-async function pool<T>(jobs: T[], size: number, run: (job: T) => Promise<void>) {
+export async function pool<T>(jobs: T[], size: number, run: (job: T) => Promise<void>) {
   let next = 0;
   const worker = async () => {
     while (next < jobs.length) await run(jobs[next++] as T);
