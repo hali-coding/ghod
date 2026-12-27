@@ -13,8 +13,8 @@ permissions:
 jobs:
   app:
     name: App
-    uses: hali-coding/github-workflows/.github/workflows/vite.yml@5ce5004915c97ce946a469cb59589394ad98e8e1 # not released yet
+    uses: hali-coding/github-workflows/.github/workflows/vite.yml@14272fc7322f2c96c5003e6990a40a19d4907d05 # v1.4.0
 
   workflows:
     name: Workflows
-    uses: hali-coding/github-workflows/.github/workflows/actionlint.yml@5ce5004915c97ce946a469cb59589394ad98e8e1 # not released yet
+    uses: hali-coding/github-workflows/.github/workflows/actionlint.yml@14272fc7322f2c96c5003e6990a40a19d4907d05 # v1.4.0
