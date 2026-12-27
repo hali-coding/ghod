@@ -1,0 +1,5 @@
+# Only what docker/Dockerfile copies.
+*
+!app
+!docker/nginx.conf
+app/node_modules

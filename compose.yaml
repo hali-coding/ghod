@@ -1,0 +1,15 @@
+# `docker compose up` builds the page and serves it on http://localhost:8080.
+services:
+  ghod:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    image: ghod
+    pull_policy: build # rebuild on every start, which is quick when nothing changed
+    container_name: ghod
+    read_only: true
+    tmpfs:
+      - /tmp
+    ports:
+      # Loopback only: not reachable from other machines.
+      - "127.0.0.1:8080:8080"

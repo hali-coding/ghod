@@ -13,11 +13,12 @@ data needs no key. "Look around with sample data" shows every view with invented
 Needs Node 26.
 
 ```sh
+cd app
 npm install
 npm run dev      # development server
 npm test         # Vitest
 npm run lint     # Biome
-npm run build    # one self-contained file: dist/index.html
+npm run build    # one self-contained file: ../dist/index.html
 ```
 
 With [mise](https://mise.jdx.dev), `mise install` fetches the pinned Node version, and the same
@@ -27,17 +28,24 @@ The built file can be put on any static host.
 
 ## Run with Docker
 
+Needs only Docker, not Node.
+
 ```sh
-npm run site            # build the page into docker/site
-docker compose up -d    # http://localhost:8080
-docker compose down
+docker compose up -d    # build and start: http://localhost:8080
+docker compose down     # stop
 ```
 
-After a code change, run `npm run site` again and reload the page. No restart is needed.
+After a code change, run `docker compose up -d` again and reload the page.
 
-nginx serves the built page, on this computer only. The container never sees keys or GitHub data:
-the browser talks to GitHub directly. Anything saved in the browser belongs to one address, so
-choices made in the opened file do not carry over to `localhost`.
+| File                | What it does                                            |
+| ------------------- | ------------------------------------------------------- |
+| `compose.yaml`      | Starts the container, reachable from this computer only |
+| `docker/Dockerfile` | Builds the page with Node and puts it in an nginx image |
+| `docker/nginx.conf` | nginx settings: the port and the security headers       |
+
+The container never sees keys or GitHub data: the browser talks to GitHub directly. Anything saved
+in the browser belongs to one address, so choices made in the opened file do not carry over to
+`localhost`.
 
 ## Deploy
 
