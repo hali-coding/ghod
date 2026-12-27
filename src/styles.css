@@ -251,7 +251,7 @@ input[type="checkbox"] {
   right: 16px;
 }
 .start h1 {
-  font-size: 64px;
+  font-size: clamp(40px, 11vw, 64px);
   line-height: 1;
   letter-spacing: -0.045em;
   font-weight: 700;
@@ -289,9 +289,19 @@ input[type="checkbox"] {
   background: var(--surface);
 }
 .wordmark {
-  font-size: 21px;
+  flex: none;
+  font-size: 24px;
+  line-height: 1.2;
   font-weight: 700;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.03em;
+  word-spacing: 0.06em;
+}
+.wordmark small {
+  margin-left: 3px;
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
 }
 .wordmark:hover {
   text-decoration: none;
@@ -450,6 +460,7 @@ input[type="checkbox"] {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .running .icon,
   .skeleton span {
     animation: none;
   }
@@ -577,6 +588,13 @@ input[type="checkbox"] {
   padding: 9px 0;
   border-top: 1px solid var(--line);
 }
+.rail-repo {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.rail-repo a:first-child,
 .rail-list li > a {
   display: block;
   font-weight: 550;
@@ -621,6 +639,27 @@ input[type="checkbox"] {
   font-size: 17px;
   font-weight: 650;
   overflow-wrap: anywhere;
+}
+.left-out {
+  color: var(--ink-2);
+  font-weight: 650;
+}
+.running,
+.repo-title .running {
+  display: inline-flex;
+  padding: 4px;
+  margin: -4px;
+  border-radius: 6px;
+  color: var(--warn-ink);
+}
+.running .icon {
+  /* 30 turns of a second each, then it stands still. */
+  animation: spin 1s linear 30;
+}
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
 }
 .repo-desc {
   color: var(--ink-2);
@@ -804,8 +843,8 @@ input[type="checkbox"] {
   padding: 4px 0 10px;
 }
 
-/* Key dialog */
-.key-dialog {
+/* Dialogs */
+.dialog {
   width: min(560px, calc(100vw - 24px));
   max-height: calc(100dvh - 24px);
   padding: 24px;
@@ -814,7 +853,7 @@ input[type="checkbox"] {
   background: var(--surface);
   color: var(--ink);
 }
-.key-dialog::backdrop {
+.dialog::backdrop {
   background: rgb(10 12 16 / 0.5);
 }
 .dialog-head {
@@ -824,7 +863,7 @@ input[type="checkbox"] {
   gap: 16px;
   margin-bottom: 12px;
 }
-.key-dialog h2 {
+.dialog h2 {
   font-size: 20px;
   overflow-wrap: anywhere;
 }
@@ -898,6 +937,10 @@ input[type="checkbox"] {
 }
 
 @media (max-width: 1060px) {
+  .topbar {
+    flex-wrap: wrap;
+    row-gap: 10px;
+  }
   .limit,
   .identity-kind {
     display: none;
@@ -914,7 +957,7 @@ input[type="checkbox"] {
 }
 @media (max-width: 720px) {
   .topbar {
-    gap: 14px;
+    gap: 10px 14px;
     padding: 12px 16px;
   }
   .topbar-tools {

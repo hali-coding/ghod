@@ -17,6 +17,7 @@ interface HeaderProps {
   onTheme: (theme: Theme) => void;
   onRefresh: () => void;
   onKey: () => void;
+  onSettings: () => void;
 }
 
 export function Header(props: HeaderProps) {
@@ -26,7 +27,7 @@ export function Header(props: HeaderProps) {
   return (
     <header className="topbar">
       <a href="#/" className="wordmark">
-        ghod
+        GitHub OpenDash <small>ghod</small>
       </a>
       <div className="identity">
         {data.account?.avatarUrl && <img src={data.account.avatarUrl} alt="" />}
@@ -60,6 +61,15 @@ export function Header(props: HeaderProps) {
           </button>
         )}
         <ThemeButton theme={props.theme} onTheme={props.onTheme} />
+        <button
+          type="button"
+          className="button icon-only"
+          aria-label="Settings"
+          title="Settings"
+          onClick={props.onSettings}
+        >
+          <Icon name="settings" />
+        </button>
         <button
           type="button"
           className={hasKey ? 'button' : 'button primary'}

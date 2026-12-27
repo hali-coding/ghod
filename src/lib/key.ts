@@ -12,6 +12,7 @@ export const PERMISSIONS = [
     label: 'Secret scanning alerts',
     path: 'secret-scanning/alerts',
   },
+  { id: 'actions', label: 'Actions', path: 'actions/runs' },
 ] as const;
 export type PermissionId = (typeof PERMISSIONS)[number]['id'];
 
@@ -54,7 +55,7 @@ export async function checkKey(client: Client, viewer: string, repos: Repo[]): P
         await client.get(
           `/repos/${target.fullName}/${path}?per_page=1${path.startsWith('secret') ? '&hide_secret=true' : ''}`,
         );
-        const open = id === 'pull_requests' || id === 'issues';
+        const open = id === 'pull_requests' || id === 'issues' || id === 'actions';
         result = open && !target.isPrivate ? 'public-only' : 'works';
       } catch (error) {
         if (error instanceof RateLimitError) throw error;

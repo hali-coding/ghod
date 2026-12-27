@@ -1,6 +1,6 @@
-# ghod
+# GitHub OpenDash
 
-ghod (GitHub Open Dash) is a dashboard for everything open across a GitHub user or organization:
+GitHub OpenDash, ghod for short, is a dashboard for everything open across a GitHub user or organization:
 pull requests, issues, security findings and generated todos. It runs entirely in the browser. There is no server.
 
 ## Try it
@@ -63,6 +63,7 @@ The key stays in the current tab unless "Remember on this device" is ticked, and
 | ----------------- | ----------------------- | ------------------------------------------------------------------- |
 | Pull requests     | Pull requests           |                                                                     |
 | Issues            | Issues                  |                                                                     |
+| Running workflows | Actions                 |                                                                     |
 | Dependabot alerts | Dependabot alerts       | Write access to the repository                                      |
 | Code scanning     | Code scanning alerts    | Write access; GitHub Code Security for private repositories         |
 | Secret scanning   | Secret scanning alerts  | Repository admin; GitHub Secret Protection for private repositories |
@@ -72,7 +73,8 @@ An organization may have to approve the token first. Until then it reads public 
 ## Limits
 
 - Without a key GitHub allows 60 requests an hour and 10 searches a minute, shared by everyone on
-  the same network. Opening an account takes 2 requests and 6 to 11 searches.
+  the same network. Opening an account takes 2 requests, up to 5 more to look
+  for running workflows, and 6 to 11 searches. Hiding forks can add searches, see [Forks](#forks).
 - The newest 300 pull requests and 100 issues are read. Above 300, a repository shows issues and
   pull requests as one number, because GitHub only reports them together.
 - A count that could not be read says why (needs a key, no access, off) and is never shown as 0.
@@ -86,8 +88,8 @@ more are loaded.
 
 ## Forks
 
-The **Forks** switch leaves forks out of every view, with their pull requests, issues, findings and
-todos. If the account has repositories that are not loaded yet, hiding forks uses one more search
+Forks are left out of every view, with their pull requests, issues, findings and todos, until the
+**Forks** switch is turned on. If the account has repositories that are not loaded yet, hiding forks uses one more search
 to find the rest. Above 100 stale pull requests, the stale total still includes forks.
 
 GitHub only marks repositories made with its Fork button. ghod also treats a public repository as a
@@ -102,9 +104,21 @@ choice is saved in the browser and wins over what ghod found.
 ## Leave out a repository
 
 On GitHub, open the repository, click the gear next to **About** and add the topic `noghod`. ghod then
-leaves it out of every view and count, whatever the switches say. Refresh to see a change at once. If
+leaves it out of every view and count, whatever the **Forks** switch says. Refresh to see a change at once. If
 the account has repositories that are not loaded yet, one more search finds the ones to leave out.
 Totals above what ghod reads, such as more than 300 pull requests, can still include them.
+
+To see these repositories anyway, open **Settings** (the sliders at the top) and turn on **Show noghod
+repositories**. They are marked with `*`. With a key, this reads their security findings too.
+
+## Running workflows
+
+An icon next to a repository's name says that a workflow was running when the page was read. It turns
+for 30 seconds, then stays. Click it to open the repository's Actions page. Refresh to check again.
+
+GitHub has no way to ask this for a whole account, so it costs one request per repository. ghod asks
+about the 20 most recently pushed to with a key, and 5 without. A scheduled workflow in a quieter
+repository is not noticed, and nor is one that is still queued.
 
 ## Todos
 

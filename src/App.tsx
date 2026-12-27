@@ -7,11 +7,19 @@ import { Notice } from './components/Notice';
 import { PullsView } from './components/PullsView';
 import { ReposView } from './components/ReposView';
 import { RepoView } from './components/RepoView';
+import { SettingsDialog } from './components/SettingsDialog';
 import { Start } from './components/Start';
 import { TodosView } from './components/TodosView';
 import { getHeadCommit, isAccountName, LEAVE_OUT, signalQueries } from './github/api';
 import { countFindings, visiblePulls } from './lib/counts';
-import { countForks, excludeRepos, forkNames, leftOutNames, markForks } from './lib/forks';
+import {
+  countForks,
+  excludeRepos,
+  forkNames,
+  includeLeftOut,
+  leftOutNames,
+  markForks,
+} from './lib/forks';
 import type { Dashboard } from './lib/load';
 import { SAMPLE, useRoute, type View, viewHref } from './lib/route';
 import {
@@ -27,7 +35,13 @@ import {
   saveSettings,
 } from './lib/storage';
 import { applyChoices, buildTodos, type Choices, pruneChoices, type Todo } from './lib/todos';
-import { useCopies, useDashboard, useIgnoredCommits, useOtherForks } from './lib/useDashboard';
+import {
+  useCopies,
+  useDashboard,
+  useIgnoredCommits,
+  useOtherForks,
+  useRunning,
+} from './lib/useDashboard';
 
 export function App() {
   const route = useRoute();
@@ -79,11 +93,16 @@ function Workspace({ account, settings, change }: WorkspaceProps) {
   const [choices, setChoices] = useState<Choices>(() => loadChoices(account));
   const [marks, setMarks] = useState(() => loadForkMarks(account));
   const [keyOpen, setKeyOpen] = useState(false);
-  const board = useDashboard(account, key, settings.username);
-  const { showDependabot, showForks } = settings;
-  // Left out on GitHub, whatever the switches here say.
-  const leftOut = useMemo(() => leftOutNames(board.data), [board.data]);
-  const kept = useMemo(() => excludeRepos(board.data, leftOut), [board.data, leftOut]);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const { showDependabot, showForks, showLeftOut } = settings;
+  const board = useDashboard(account, key, settings.username, showLeftOut);
+  // Left out by their topic on GitHub, unless the settings here say to show them.
+  const tagged = useMemo(() => leftOutNames(board.data), [board.data]);
+  const leftOut = useMemo(() => (showLeftOut ? new Set<string>() : tagged), [showLeftOut, tagged]);
+  const kept = useMemo(
+    () => (showLeftOut ? includeLeftOut(board.data) : excludeRepos(board.data, leftOut)),
+    [board.data, leftOut, showLeftOut],
+  );
   const { copies, complete: copiesKnown } = useCopies(
     board.client,
     account,
@@ -103,6 +122,8 @@ function Workspace({ account, settings, change }: WorkspaceProps) {
     return forkNames(all, others);
   }, [all, otherForks, marks, leftOut]);
   const data = useMemo(() => (showForks ? all : excludeRepos(all, forks)), [all, forks, showForks]);
+
+  const running = useRunning(board.client, account, data.repos, board.readAt);
 
   const read = board.data;
   const found = data.account?.login;
@@ -218,6 +239,7 @@ function Workspace({ account, settings, change }: WorkspaceProps) {
     data,
     showDependabot,
     openKey,
+    running,
     forks: {
       show: showForks,
       counts: forkCounts,
@@ -245,6 +267,7 @@ function Workspace({ account, settings, change }: WorkspaceProps) {
         onTheme={(theme) => change({ theme })}
         onRefresh={board.refresh}
         onKey={openKey}
+        onSettings={() => setSettingsOpen(true)}
       />
       {showViews && (
         <nav className="tabs" aria-label="Views">
@@ -300,12 +323,13 @@ function Workspace({ account, settings, change }: WorkspaceProps) {
         {allLeftOut && (
           <Notice tone="info" title="Every repository is left out">
             All of them have the topic {LEAVE_OUT} on GitHub. Remove it from a repository to see it
-            here.
+            here, or show them all in Settings.
           </Notice>
         )}
         {showViews && isRepoLeftOut && (
           <Notice tone="info" title="This repository is left out">
-            It is left out by its {LEAVE_OUT} topic on GitHub. Remove the topic to see it here.
+            It is left out by its {LEAVE_OUT} topic on GitHub. Remove the topic to see it here, or
+            show such repositories in Settings.
           </Notice>
         )}
         {showViews && (
@@ -320,7 +344,8 @@ function Workspace({ account, settings, change }: WorkspaceProps) {
             {view === 'repos' && (
               <ReposView
                 {...shared}
-                leftOut={leftOut.size}
+                leftOut={tagged.size}
+                showLeftOut={showLeftOut}
                 loadingMore={board.loadingMore}
                 onMore={board.loadMore}
               />
@@ -347,7 +372,7 @@ function Workspace({ account, settings, change }: WorkspaceProps) {
                 name={route.repo}
                 todos={sorted.open}
                 client={board.client}
-                canMark={(id) => board.data.repos.some((one) => one.id === id && !one.isFork)}
+                canMark={(id) => kept.repos.some((one) => one.id === id && !one.isFork)}
                 copies={copies}
                 onMark={(fullName, fork) =>
                   setMarks((current) => ({ ...current, [fullName]: fork }))
@@ -357,6 +382,14 @@ function Workspace({ account, settings, change }: WorkspaceProps) {
           </>
         )}
       </main>
+      {settingsOpen && (
+        <SettingsDialog
+          showLeftOut={showLeftOut}
+          leftOut={tagged.size}
+          onLeftOut={(value) => change({ showLeftOut: value })}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
       {keyOpen && (
         <KeyDialog
           account={data.account?.login ?? account}

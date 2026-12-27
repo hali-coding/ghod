@@ -18,6 +18,7 @@ import { SearchBox } from './Items';
 import { Icon } from './icons';
 import { Empty, Loading } from './Notice';
 import type { ViewProps } from './PullsView';
+import { RepoMarks } from './RepoMarks';
 
 export const TYPE_LABEL: Record<FindingType, string> = {
   dependabot: 'Dependabot',
@@ -160,11 +161,18 @@ export function ReposView({
   data,
   showDependabot,
   forks,
+  running,
   leftOut,
+  showLeftOut,
   loadingMore,
   onMore,
   openKey,
-}: ViewProps & { leftOut: number; loadingMore: boolean; onMore: () => void }) {
+}: ViewProps & {
+  leftOut: number;
+  showLeftOut: boolean;
+  loadingMore: boolean;
+  onMore: () => void;
+}) {
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<RepoSort>('pulls');
   const repos = sortRepos(
@@ -203,8 +211,9 @@ export function ReposView({
       </div>
       {leftOut > 0 && (
         <p className="hint">
-          {plural(leftOut, 'repository', 'repositories')} left out by{' '}
-          {leftOut === 1 ? 'its' : 'their'} {LEAVE_OUT} topic.
+          {showLeftOut
+            ? `* ${plural(leftOut, 'repository', 'repositories')} with the ${LEAVE_OUT} topic, shown because of a choice in Settings.`
+            : `${plural(leftOut, 'repository', 'repositories')} left out by ${leftOut === 1 ? 'its' : 'their'} ${LEAVE_OUT} topic. Settings can show ${leftOut === 1 ? 'it' : 'them'}.`}
         </p>
       )}
       {data.repos.length === 0 && !data.done && <Loading label="Loading repositories" />}
@@ -224,6 +233,7 @@ export function ReposView({
             <div className="repo-text">
               <p className="repo-title">
                 <a href={repoHref(account, repo.name)}>{repo.name}</a>
+                <RepoMarks repo={repo} running={running} />
                 <RepoTags repo={repo} />
               </p>
               {repo.description && <p className="repo-desc">{repo.description}</p>}

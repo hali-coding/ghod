@@ -1,3 +1,5 @@
+import type { CSSProperties } from 'react';
+
 const PATHS = {
   pull: 'M4 5.5v5M4 5.5a1.75 1.75 0 1 0 0-3.5 1.75 1.75 0 0 0 0 3.5Zm0 8.5a1.75 1.75 0 1 0 0-3.5A1.75 1.75 0 0 0 4 14Zm8 0a1.75 1.75 0 1 0 0-3.5 1.75 1.75 0 0 0 0 3.5Zm0-3.5V6a2 2 0 0 0-2-2H8m1.75-2L7.75 4l2 2',
   issue: 'M8 14A6 6 0 1 0 8 2a6 6 0 0 0 0 12Zm0-5a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z',
@@ -9,14 +11,26 @@ const PATHS = {
   sun: 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM8 1.500v1M8 13.500v1M1.500 8h1M13.500 8h1M3.400 3.400l.7.7M11.900 11.900l.7.7M3.400 12.600l.7-.7M11.900 4.100l.7-.7',
   moon: 'M13.500 9.500A5.800 5.800 0 0 1 6.500 2.500a5.800 5.800 0 1 0 7 7Z',
   auto: 'M2 3.500h12v8H2zM6 14h4M8 11.500V14',
+  settings:
+    'M2 4.5h6M12 4.5h2M10 6.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM2 11.5h2M8 11.5h6M6 13.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z',
+  running: 'M14 8a6 6 0 1 1-6-6M8 9.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z',
   external: 'M9.500 2.500h4v4M13.500 2.500 7.500 8.500M11.500 9.500v3.500h-9v-9H6',
 } as const;
 
 export type IconName = keyof typeof PATHS;
 
-export const Icon = ({ name, filled }: { name: IconName; filled?: boolean }) => (
+export const Icon = ({
+  name,
+  filled,
+  style,
+}: {
+  name: IconName;
+  filled?: boolean;
+  style?: CSSProperties;
+}) => (
   <svg
     className="icon"
+    style={style}
     viewBox="0 0 16 16"
     fill={filled ? 'currentColor' : 'none'}
     stroke="currentColor"

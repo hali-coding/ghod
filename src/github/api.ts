@@ -140,15 +140,15 @@ export async function getForks(client: Client, login: string): Promise<string[]>
 
 /** A repository with this topic on GitHub is left out of ghod. */
 export const LEAVE_OUT = 'noghod';
-export const isLeftOut = (repo: Repo) => Boolean(repo.topics?.includes(LEAVE_OUT));
+export const isLeftOut = (repo: Repo) => repo.topics.includes(LEAVE_OUT);
 
-/** Names of the repositories to leave out, including those that are not loaded yet. */
-export async function getLeftOut(client: Client, login: string): Promise<string[]> {
+/** The repositories to leave out, including those that are not loaded yet. */
+export async function getLeftOut(client: Client, login: string): Promise<Repo[]> {
   const q = encodeURIComponent(`user:${login} topic:${LEAVE_OUT} fork:true`);
   const { data } = await client.search<{ items: RawRepo[] }>(
     `/search/repositories?q=${q}&per_page=100`,
   );
-  return data.items.map((raw) => raw.full_name);
+  return data.items.map(toRepo);
 }
 
 /** Repositories of any owner with one of these names, most starred first. */
@@ -268,4 +268,12 @@ export async function getSignals(
 export async function getHeadCommit(client: Client, repo: string, number: number) {
   const { data } = await client.get<{ head: { sha: string } }>(`/repos/${repo}/pulls/${number}`);
   return data.head.sha;
+}
+
+/** Whether a workflow is running right now. GitHub can only be asked one repository at a time. */
+export async function isRunning(client: Client, repo: string): Promise<boolean> {
+  const { data } = await client.get<{ total_count: number }>(
+    `/repos/${repo}/actions/runs?status=in_progress&per_page=1`,
+  );
+  return data.total_count > 0;
 }

@@ -16,10 +16,16 @@ const without = (list: ItemList, names: Set<string>): ItemList => {
 /** Repositories whose owner put the topic on them, which ghod leaves out of everything. */
 export const leftOutNames = (data: Dashboard) =>
   new Set([
-    // Results cached by an earlier version have neither field.
-    ...(data.leftOut ?? []),
+    ...data.leftOut.map((repo) => repo.fullName),
     ...data.repos.filter(isLeftOut).map((repo) => repo.fullName),
   ]);
+
+/** The dashboard with the repositories to leave out among the others, loaded or not. */
+export function includeLeftOut(data: Dashboard): Dashboard {
+  const known = new Set(data.repos.map((repo) => repo.fullName));
+  const extra = data.leftOut.filter((repo) => !known.has(repo.fullName));
+  return extra.length > 0 ? { ...data, repos: [...data.repos, ...extra] } : data;
+}
 
 /** Copies count as forks everywhere, unless the person decided otherwise. */
 export function markForks(data: Dashboard, copies: Copies, marks: ForkMarks): Dashboard {

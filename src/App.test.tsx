@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import { App } from './App';
 import { SAMPLE } from './lib/route';
+import { loadSettings } from './lib/storage';
 import {
   fakeGitHub,
   type Handler,
@@ -25,6 +26,8 @@ function use(handler: Handler) {
   vi.stubGlobal('fetch', github.fetch);
   return github;
 }
+const showForks = () =>
+  window.localStorage.setItem('ghod:settings', '{"version":2,"showForks":true}');
 const go = async (hash: string) => {
   await act(async () => {
     window.location.hash = hash;
@@ -148,7 +151,7 @@ it('reuses recent public results instead of asking again', async () => {
   });
   await open('#/acme/repos');
   await screen.findByRole('link', { name: 'web' });
-  await waitFor(() => expect(Object.keys(window.sessionStorage)).toContain('ghod:cache:acme|'));
+  await waitFor(() => expect(Object.keys(window.sessionStorage)).toContain('ghod:cache2:acme|'));
   const before = github.calls.length;
   await go('#/');
   await go('#/acme/repos');
@@ -156,11 +159,16 @@ it('reuses recent public results instead of asking again', async () => {
   expect(github.calls).toHaveLength(before);
 });
 
-it('leaves forks out of every view and remembers it', async () => {
+it('leaves forks out of every view until they are switched on, and remembers it', async () => {
+  // Saved by a version that showed forks by default, so it says nothing about what was chosen.
+  window.localStorage.setItem('ghod:settings', '{"showForks":true,"theme":"dark"}');
   const person = await open(`#/${SAMPLE}`);
-  expect(screen.getByText('Backport the watcher fix')).toBeDefined();
-  await person.click(screen.getByRole('switch', { name: /Forks/ }));
+  expect(document.documentElement.dataset.theme).toBe('dark');
   expect(screen.queryByText('Backport the watcher fix')).toBeNull();
+  await person.click(screen.getByRole('switch', { name: /Forks/ }));
+  expect(screen.getByText('Backport the watcher fix')).toBeDefined();
+  expect(loadSettings().showForks).toBe(true);
+  await person.click(screen.getByRole('switch', { name: /Forks/ }));
   await go(`#/${SAMPLE}/repos`);
   expect(screen.queryByRole('link', { name: 'vite' })).toBeNull();
   expect(screen.getByText('1 hidden')).toBeDefined();
@@ -178,7 +186,6 @@ it('hides a repository marked as a fork by hand, until it is unmarked', async ()
   expect(screen.getByText('Fork')).toBeDefined();
   expect(window.localStorage.getItem(`ghod:forks:${SAMPLE}`)).toContain('ios-app');
   await go(`#/${SAMPLE}/repos`);
-  await person.click(screen.getByRole('switch', { name: /Forks/ }));
   expect(screen.getByText('2 hidden')).toBeDefined();
   expect(screen.queryByRole('link', { name: 'ios-app' })).toBeNull();
   await go(`#/${SAMPLE}/repo/ios-app`);
@@ -203,6 +210,7 @@ it('looks up unloaded forks only once they are hidden', async () => {
   });
   const forkSearches = () =>
     github.calls.filter((call) => call.url.searchParams.get('q')?.includes('fork:only'));
+  showForks();
   const person = await open('#/acme/repos');
   await waitFor(() =>
     expect(screen.getByRole('button', { name: 'Refresh' })).toHaveProperty('disabled', false),
@@ -249,6 +257,7 @@ it('hides a pushed copy and its work without being told', async () => {
     waitFor(() =>
       expect(screen.getByRole('button', { name: 'Refresh' })).toHaveProperty('disabled', false),
     );
+  showForks();
   const person = await open('#/acme/pulls');
   await ready();
   expect(screen.getAllByText('Copied change').length).toBeGreaterThan(0);
@@ -302,7 +311,7 @@ const leftOutAccount = (repos: object[], more = false) =>
     if (url.pathname === '/orgs/acme/repos')
       return { body: repos, headers: more ? { link: '<x>; rel="next"' } : undefined };
     if (q.includes('topic:noghod'))
-      return { body: { total_count: 1, items: [{ full_name: 'acme/quiet' }] } };
+      return { body: { total_count: 1, items: [rawRepo('quiet', 1, { topics: ['noghod'] })] } };
     if (url.pathname === '/search/repositories') return { body: { total_count: 0, items: [] } };
     if (url.pathname !== '/search/issues') return { body: [] };
     const at = (name: string) => ({ repository_url: `https://api.github.com/repos/acme/${name}` });
@@ -329,6 +338,7 @@ const hiddenRepo = (extra: object = {}) =>
 it('leaves a repository with the noghod topic out of everything', async () => {
   window.localStorage.setItem('ghod:key:acme', JSON.stringify(KEY));
   const github = leftOutAccount([rawRepo('web', 1), hiddenRepo({ fork: true })]);
+  showForks();
   const person = await open('#/acme/pulls');
   await loaded();
   const tabs = () => screen.getByRole('navigation', { name: 'Views' }).textContent;
@@ -343,7 +353,7 @@ it('leaves a repository with the noghod topic out of everything', async () => {
     }
     expect(screen.getByText('1 pull request has had no activity for 30 days')).toBeDefined();
     await go('#/acme/repos');
-    expect(screen.getByText('1 repository left out by its noghod topic.')).toBeDefined();
+    expect(screen.getByText(/^1 repository left out by its noghod topic\./)).toBeDefined();
     // It is a fork too, but the switch has nothing to do with it.
     expect(screen.queryByText(`1 ${forks}`)).toBeNull();
     await person.click(screen.getByRole('switch', { name: /Forks/ }));
@@ -366,7 +376,7 @@ it('finds repositories to leave out that are not loaded, with one search', async
     'user:acme topic:noghod fork:true',
   ]);
   await go('#/acme/repos');
-  expect(screen.getByText('2 repositories left out by their noghod topic.')).toBeDefined();
+  expect(screen.getByText(/^2 repositories left out by their noghod topic\./)).toBeDefined();
 });
 
 it('says so when every repository is left out', async () => {
@@ -376,4 +386,84 @@ it('says so when every repository is left out', async () => {
   expect(screen.getByText('Every repository is left out')).toBeDefined();
   expect(screen.queryByText(/no public repositories|is a fork/)).toBeNull();
   expect(topicSearches(github)).toHaveLength(0);
+});
+
+it('shows left out repositories, marked, once Settings says so', async () => {
+  window.localStorage.setItem('ghod:key:acme', JSON.stringify(KEY));
+  const github = leftOutAccount([rawRepo('web', 1), hiddenRepo()], true);
+  const person = await open('#/acme/repos');
+  await loaded();
+  const hiddenPaths = () =>
+    github.paths().filter((path) => path.startsWith('/repos/acme/hidden/') && /alerts/.test(path));
+  expect(hiddenPaths()).toEqual([]);
+  await person.click(screen.getByRole('button', { name: 'Settings' }));
+  await person.click(screen.getByRole('switch', { name: 'Show noghod repositories' }));
+  await person.click(screen.getByRole('button', { name: 'Close' }));
+  const row = (name: string) => screen.getByRole('link', { name }).closest('li') as HTMLElement;
+  // One is loaded, and the other came with the search for the topic.
+  for (const name of ['hidden', 'quiet']) {
+    expect(within(row(name)).getByTitle('Has the noghod topic').textContent).toBe('*');
+    await waitFor(() => expect(within(row(name)).queryByText('Loading')).toBeNull());
+  }
+  expect(within(row('web')).queryByText('*')).toBeNull();
+  expect(hiddenPaths()).toHaveLength(3);
+  expect(topicSearches(github)).toHaveLength(1);
+  await go('#/acme/pulls');
+  expect(screen.getAllByText('Hidden work').length).toBeGreaterThan(0);
+  expect(loadSettings().showLeftOut).toBe(true);
+});
+
+const runsAccount = () =>
+  use((url) => {
+    if (url.pathname === '/users/acme') return { body: rawAccount() };
+    if (url.pathname === '/user') return { body: { login: 'mira' } };
+    if (url.pathname === '/orgs/acme/repos')
+      return {
+        body: [
+          rawRepo('fork', 0, { id: 100, fork: true }),
+          rawRepo('old', 0, { id: 101, archived: true }),
+          ...Array.from({ length: 30 }, (_, index) => rawRepo(`r${index}`, 0, { id: index })),
+        ],
+      };
+    if (url.pathname === '/repos/acme/r0/actions/runs')
+      return { body: { total_count: 1, workflow_runs: [{}] } };
+    if (url.pathname === '/repos/acme/r1/actions/runs')
+      return { status: 403, body: { message: 'Resource not accessible' } };
+    if (url.pathname.endsWith('/actions/runs')) return { body: { total_count: 0 } };
+    if (url.pathname === '/search/issues') return searchReply([]);
+    return { body: [] };
+  });
+const runRequests = (github: ReturnType<typeof use>) =>
+  github.paths().filter((path) => path.endsWith('/actions/runs'));
+
+it('links a running workflow to Actions, with few requests and none on return', async () => {
+  const github = runsAccount();
+  await open('#/acme/repos');
+  const link = await screen.findByRole('link', { name: /^r0: Workflow running/ });
+  expect(link.getAttribute('href')).toBe('https://github.com/acme/r0/actions');
+  await loaded();
+  expect(screen.getAllByRole('link', { name: /Workflow running/ })).toHaveLength(1);
+  expect(runRequests(github)).toEqual(
+    ['r0', 'r1', 'r2', 'r3', 'r4'].map((name) => `/repos/acme/${name}/actions/runs`),
+  );
+  await waitFor(() =>
+    expect(Object.keys(window.sessionStorage)).toContain('ghod:cache2:runs:acme'),
+  );
+  await go('#/');
+  await go('#/acme/pulls');
+  expect(await screen.findByRole('link', { name: /^r0: Workflow running/ })).toBeDefined();
+  expect(runRequests(github)).toHaveLength(5);
+});
+
+it('checks more repositories for running workflows with a key, and again on refresh', async () => {
+  window.localStorage.setItem('ghod:key:acme', JSON.stringify(KEY));
+  const github = runsAccount();
+  const person = await open('#/acme/repos');
+  await loaded();
+  await waitFor(() => expect(runRequests(github)).toHaveLength(20));
+  await person.click(screen.getByRole('button', { name: 'Refresh' }));
+  await loaded();
+  await waitFor(() => expect(runRequests(github)).toHaveLength(40));
+  expect(await screen.findByRole('link', { name: /^r0: Workflow running/ })).toBeDefined();
+  expect(window.sessionStorage).toHaveLength(0);
 });

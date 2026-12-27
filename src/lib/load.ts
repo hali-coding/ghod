@@ -26,8 +26,8 @@ export interface Dashboard {
   repos: Repo[];
   repoPage: number;
   hasMoreRepos: boolean;
-  /** Full names to leave out that a search found, as not every repository is loaded. */
-  leftOut: string[];
+  /** Repositories to leave out that a search found, as not every repository is loaded. */
+  leftOut: Repo[];
   pulls: ItemList | null;
   issues: ItemList | null;
   signals: Signals | null;
@@ -67,14 +67,16 @@ export function toProblem(error: unknown): Problem {
 
 export const isAbort = (error: unknown) => (error as Error | null)?.name === 'AbortError';
 
+const kept = (repos: Repo[], withLeftOut: boolean) =>
+  withLeftOut ? repos : repos.filter((repo) => !isLeftOut(repo));
+
 /** Loads findings for some repositories; without a key every cell says so and nothing is sent. */
 export async function loadFindings(
   client: Client,
   account: Account,
-  loaded: Repo[],
+  repos: Repo[],
   update: Update,
 ) {
-  const repos = loaded.filter((repo) => !isLeftOut(repo));
   if (repos.length === 0) return;
   const start = emptyCells(client.hasToken ? 'loading' : 'needs-key');
   update((data) => ({
@@ -119,6 +121,7 @@ export async function loadAccount(
   username: string | null,
   update: Update,
   now = Date.now(),
+  withLeftOut = false,
 ): Promise<void> {
   try {
     const [account, viewer] = await Promise.all([getAccount(client, name), getViewer(client)]);
@@ -127,10 +130,10 @@ export async function loadAccount(
     update((data) => ({ ...data, repos, repoPage: 1, hasMoreRepos: hasMore }));
     if (repos.length === 0) return;
 
-    const findings = loadFindings(client, account, repos, update);
+    const findings = loadFindings(client, account, kept(repos, withLeftOut), update);
     // Handled by the await below; this only stops an early "unhandled" report.
     findings.catch(() => undefined);
-    let leftOut: string[] = [];
+    let leftOut: Repo[] = [];
     if (hasMore) {
       // Those among the loaded repositories are left out without this.
       leftOut = await getLeftOut(client, account.login).catch((error) => {
@@ -147,14 +150,17 @@ export async function loadAccount(
     update((data) => ({ ...data, signals }));
     await findings;
     // An open pull request can sit in a repository too quiet to be among the first 50.
-    const known = new Set([...repos.map((repo) => repo.fullName), ...leftOut]);
+    const known = new Set([
+      ...repos.map((repo) => repo.fullName),
+      ...leftOut.map((repo) => repo.fullName),
+    ]);
     const missing = [...new Set(pulls.items.map((item) => item.repo))].filter(
       (repo) => !known.has(repo),
     );
     if (hasMore && missing.length > 0) {
       const extra = await getReposByName(client, missing);
       update((data) => ({ ...data, repos: [...data.repos, ...extra] }));
-      await loadFindings(client, account, extra, update);
+      await loadFindings(client, account, kept(extra, withLeftOut), update);
     }
   } catch (error) {
     if (isAbort(error)) return;
@@ -164,7 +170,12 @@ export async function loadAccount(
   }
 }
 
-export async function loadMoreRepos(client: Client, current: Dashboard, update: Update) {
+export async function loadMoreRepos(
+  client: Client,
+  current: Dashboard,
+  update: Update,
+  withLeftOut = false,
+) {
   if (!current.account) return;
   const page = current.repoPage + 1;
   const { repos, hasMore } = await getRepos(client, current.account, current.viewer, page);
@@ -176,5 +187,5 @@ export async function loadMoreRepos(client: Client, current: Dashboard, update: 
     repoPage: page,
     hasMoreRepos: hasMore,
   }));
-  await loadFindings(client, current.account, fresh, update);
+  await loadFindings(client, current.account, kept(fresh, withLeftOut), update);
 }
