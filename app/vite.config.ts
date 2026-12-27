@@ -57,7 +57,14 @@ function singleFile(): Plugin {
 
 export default defineConfig({
   plugins: [react(), singleFile()],
-  build: { assetsInlineLimit: 1_000_000, cssCodeSplit: false, modulePreload: false },
+  build: {
+    // At the top of the repo, where deploy.yml and its rollbacks look for it.
+    outDir: '../dist',
+    emptyOutDir: true,
+    assetsInlineLimit: 1_000_000,
+    cssCodeSplit: false,
+    modulePreload: false,
+  },
   test: {
     environment: 'jsdom',
     environmentOptions: { jsdom: { url: 'http://localhost/' } },

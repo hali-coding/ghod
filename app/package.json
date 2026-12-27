@@ -10,7 +10,6 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "site": "npm run build && mkdir -p docker/site && install -m 644 dist/index.html docker/site/index.html",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
