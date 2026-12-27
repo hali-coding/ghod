@@ -24,3 +24,7 @@ run = "npm run build"
 [tasks.site]
 description = "Build the page into docker/site, which the container serves"
 run = "npm run site"
+
+[tasks.ci]
+description = "Install the packages, then lint, test and build, like the pull request check"
+run = ["npm ci", "npm run lint", "npm test", "npm run build"]

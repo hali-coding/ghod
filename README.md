@@ -39,6 +39,16 @@ nginx serves the built page, on this computer only. The container never sees key
 the browser talks to GitHub directly. Anything saved in the browser belongs to one address, so
 choices made in the opened file do not carry over to `localhost`.
 
+## Deploy
+
+A push to `main` deploys to the test site. For production, run the **Deploy** workflow by hand and pick
+`prod`. To roll back, give it an older commit on `main`.
+
+The server details are secrets in the GitHub environments `test` and `prod`. Each has the settings that
+[static-deploy.yml](https://github.com/hali-coding/github-workflows#static-deployyml) asks for. The host
+must send `Content-Security-Policy: frame-ancestors 'none'`, which the page cannot set itself, and
+`Cache-Control: no-transform` if a proxy such as Cloudflare would add scripts.
+
 ## Connect private repositories and security findings
 
 1. Open an account and choose **Add a key**.
