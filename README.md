@@ -110,3 +110,7 @@ finding gets worse, or, with a key, when new commits are pushed.
 Dependabot pull requests are shown at first. "Most active" means most recently pushed to. Leaked
 secrets count as high severity, since GitHub gives them none. The day limits above are in
 `src/github/api.ts`.
+
+## License
+
+[MIT](LICENSE)
