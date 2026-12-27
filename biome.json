@@ -1,6 +1,6 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
-  "files": { "includes": ["**", "!dist", "!docker", "!node_modules"] },
+  "files": { "includes": ["**", "!dist", "!docker", "!node_modules", "!CHANGELOG.md", "!.release-please-manifest.json"] },
   "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
   "javascript": { "formatter": { "quoteStyle": "single" } },
   "linter": { "rules": { "preset": "recommended", "style": { "noDescendingSpecificity": "off" } } }
