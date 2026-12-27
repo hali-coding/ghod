@@ -1,0 +1,34 @@
+import type { Repo } from '../github/types';
+import { countFindings, visiblePulls } from './counts';
+import type { Dashboard } from './load';
+
+export type RepoSort = 'pulls' | 'pushed' | 'open' | 'findings' | 'name';
+
+/**
+ * Sorts a copy. Ties go to the most recently pushed.
+ * "pulls" puts the most open pull requests first, then the most code scanning findings.
+ */
+export function sortRepos(
+  unsorted: Repo[],
+  sort: RepoSort,
+  data: Dashboard,
+  showDependabot: boolean,
+): Repo[] {
+  const repos = unsorted.toSorted((a, b) => (b.pushedAt ?? '').localeCompare(a.pushedAt ?? ''));
+  if (sort === 'pushed') return repos;
+  if (sort === 'name') return repos.toSorted((a, b) => a.name.localeCompare(b.name));
+  if (sort === 'open') return repos.toSorted((a, b) => b.openTotal - a.openTotal);
+  if (sort === 'findings') {
+    const count = (repo: Repo) => countFindings(data.findings[repo.fullName]).count;
+    return repos.toSorted((a, b) => count(b) - count(a));
+  }
+  // Counted from the list itself, so a very large account still sorts by what was read.
+  const pulls = new Map<string, number>();
+  for (const item of visiblePulls(data.pulls?.items ?? [], showDependabot)) {
+    pulls.set(item.repo, (pulls.get(item.repo) ?? 0) + 1);
+  }
+  const code = (repo: Repo) => data.findings[repo.fullName]?.code.findings.length ?? 0;
+  return repos.toSorted(
+    (a, b) => (pulls.get(b.fullName) ?? 0) - (pulls.get(a.fullName) ?? 0) || code(b) - code(a),
+  );
+}

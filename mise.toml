@@ -1,0 +1,26 @@
+[tools]
+node = "26.15.1"
+
+[tasks.install]
+description = "Install packages"
+run = "npm ci"
+
+[tasks.dev]
+description = "Start the development server"
+run = "npm run dev"
+
+[tasks.lint]
+description = "Check formatting and code with Biome"
+run = "npm run lint"
+
+[tasks.test]
+description = "Run the tests"
+run = "npm test"
+
+[tasks.build]
+description = "Build the one-file page into dist"
+run = "npm run build"
+
+[tasks.site]
+description = "Build the page into docker/site, which the container serves"
+run = "npm run site"
