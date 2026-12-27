@@ -1,0 +1,20 @@
+name: Pull request checks
+
+on:
+  pull_request:
+
+concurrency:
+  group: pr-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    name: App
+    uses: hali-coding/github-workflows/.github/workflows/vite.yml@5ce5004915c97ce946a469cb59589394ad98e8e1 # not released yet
+
+  workflows:
+    name: Workflows
+    uses: hali-coding/github-workflows/.github/workflows/actionlint.yml@5ce5004915c97ce946a469cb59589394ad98e8e1 # not released yet

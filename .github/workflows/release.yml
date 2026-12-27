@@ -1,0 +1,22 @@
+name: Release
+
+# Keeps a release pull request open. Merging it creates the tag and the release.
+# It does not deploy: see deploy.yml.
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: release # not cancelled: a run may already have created the tag
+
+jobs:
+  release-please:
+    name: Release
+    uses: hali-coding/github-workflows/.github/workflows/release-please.yml@5ce5004915c97ce946a469cb59589394ad98e8e1 # not released yet
+    permissions:
+      contents: write
+      pull-requests: write
+    secrets:
+      RELEASE_PLEASE_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}

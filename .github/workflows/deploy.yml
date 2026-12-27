@@ -1,0 +1,55 @@
+name: Deploy
+
+# A push to main updates the test site. Production is started by hand.
+on:
+  push:
+    branches: [main]
+    paths:
+      - src/**
+      - index.html
+      - package.json
+      - package-lock.json
+      - tsconfig.json
+      - vite.config.ts
+      - mise.toml
+      - .github/workflows/deploy.yml
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Where to deploy
+        type: choice
+        options: [test, prod]
+        default: test
+      ref:
+        description: Commit on main to deploy, such as for a rollback. Empty deploys the latest
+        type: string
+        default: ""
+
+concurrency:
+  group: deploy-${{ inputs.environment || 'test' }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  # Has no environment and so no secrets: npm packages never run next to the key.
+  build:
+    name: Build
+    uses: hali-coding/github-workflows/.github/workflows/vite.yml@5ce5004915c97ce946a469cb59589394ad98e8e1 # not released yet
+    with:
+      artifact-path: dist
+      ref: ${{ inputs.ref }}
+
+  # The server details and the address are in the GitHub environment.
+  deploy:
+    name: Deploy
+    needs: build
+    uses: hali-coding/github-workflows/.github/workflows/static-deploy.yml@5ce5004915c97ce946a469cb59589394ad98e8e1 # not released yet
+    with:
+      environment: ${{ inputs.environment || 'test' }}
+    secrets:
+      SERVER_HOST: ${{ secrets.SERVER_HOST }}
+      SERVER_USER: ${{ secrets.SERVER_USER }}
+      SERVER_KEY: ${{ secrets.SERVER_KEY }}
+      SERVER_KNOWN_HOSTS: ${{ secrets.SERVER_KNOWN_HOSTS }}
