@@ -1,11 +1,48 @@
 version: 2
 
+# Commit prefixes follow Conventional Commits, which also covers the pull request titles.
 updates:
-  # The actions used in .github/workflows, all in one pull request.
+  # The actions and reusable workflows used in .github/workflows, all in one pull request.
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: weekly
+    commit-message:
+      prefix: ci
+      include: scope
     groups:
       actions:
         patterns: ["*"]
+
+  # The app's packages, TypeScript included.
+  - package-ecosystem: npm
+    directory: /app
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      # React and its types move together, major versions included.
+      react:
+        patterns: [react, react-dom, "@types/react", "@types/react-dom"]
+      # Everything else: one pull request for minor and patch, one each for majors.
+      minor-and-patch:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    ignore:
+      # Stays on the major of the Node version in mise.toml.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+
+  # The base images in docker/Dockerfile.
+  - package-ecosystem: docker
+    directory: /docker
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build
+      include: scope
+    ignore:
+      # Updated by hand: it has to match mise.toml, which Dependabot cannot update.
+      - dependency-name: node
