@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/hali-coding/ghod/compare/v0.1.0...v0.1.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* do not show a running workflow that GitHub counts but does not list ([50f3a71](https://github.com/hali-coding/ghod/commit/50f3a71896307584fb3bcf4decd7b79b82a3fefd))
+
 ## 0.1.0 (2026-12-27)
 
 
