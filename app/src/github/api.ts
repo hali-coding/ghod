@@ -272,8 +272,9 @@ export async function getHeadCommit(client: Client, repo: string, number: number
 
 /** Whether a workflow is running right now. GitHub can only be asked one repository at a time. */
 export async function isRunning(client: Client, repo: string): Promise<boolean> {
-  const { data } = await client.get<{ total_count: number }>(
+  const { data } = await client.get<{ workflow_runs: unknown[] }>(
     `/repos/${repo}/actions/runs?status=in_progress&per_page=1`,
   );
-  return data.total_count > 0;
+  // Not total_count: GitHub has been seen to count a run that it then does not list.
+  return data.workflow_runs.length > 0;
 }

@@ -429,7 +429,11 @@ const runsAccount = () =>
       return { body: { total_count: 1, workflow_runs: [{}] } };
     if (url.pathname === '/repos/acme/r1/actions/runs')
       return { status: 403, body: { message: 'Resource not accessible' } };
-    if (url.pathname.endsWith('/actions/runs')) return { body: { total_count: 0 } };
+    // Seen from GitHub: a run counted but not listed, with nothing running.
+    if (url.pathname === '/repos/acme/r2/actions/runs')
+      return { body: { total_count: 1, workflow_runs: [] } };
+    if (url.pathname.endsWith('/actions/runs'))
+      return { body: { total_count: 0, workflow_runs: [] } };
     if (url.pathname === '/search/issues') return searchReply([]);
     return { body: [] };
   });
