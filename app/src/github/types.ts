@@ -85,3 +85,25 @@ export type FindingsByRepo = Record<string, Record<FindingType, FindingCell>>;
 
 export type SignalName = 'review' | 'failing' | 'changes' | 'ready' | 'stale';
 export type Signals = Partial<Record<SignalName, ItemList>>;
+
+/** The open pull requests or issues of one repository. */
+export interface OpenFacts {
+  count: number;
+  /** When the oldest was opened. Null when there are none. */
+  oldest: string | null;
+}
+
+export interface BranchFacts {
+  /** Last commit of every branch except the default one. */
+  dates: string[];
+  /** False when the repository has more branches than were read. */
+  complete: boolean;
+}
+
+/** What a key can read for the healthcheck. Null or a word when it could not be read. */
+export interface HealthFacts {
+  pulls: OpenFacts | null;
+  issues: OpenFacts | null;
+  branches: BranchFacts | 'no-access' | 'failed';
+}
+export type HealthByRepo = Record<string, HealthFacts>;

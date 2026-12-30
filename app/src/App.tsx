@@ -21,6 +21,7 @@ import {
   leftOutNames,
   markForks,
 } from './lib/forks';
+import { checkAll } from './lib/health';
 import type { Dashboard } from './lib/load';
 import { visiblePulls } from './lib/pullTypes';
 import { repoHref, resumeHref, SAMPLE, useRoute, type View, viewHref } from './lib/route';
@@ -141,6 +142,11 @@ function Workspace({ account, settings, change }: WorkspaceProps) {
   const data = useMemo(() => (showForks ? all : excludeRepos(all, forks)), [all, forks, showForks]);
 
   const running = useRunning(board.client, account, data.repos, board.readAt);
+
+  const health = useMemo(
+    () => checkAll(all, isSample || Boolean(key), board.readAt ?? Date.now()),
+    [all, isSample, key, board.readAt],
+  );
 
   const read = board.data;
   const found = data.account?.login;
@@ -373,6 +379,8 @@ function Workspace({ account, settings, change }: WorkspaceProps) {
             {view === 'repos' && (
               <ReposView
                 {...shared}
+                health={health}
+                hasKey={isSample || Boolean(key)}
                 leftOut={tagged.size}
                 showLeftOut={showLeftOut}
                 loadingMore={board.loadingMore}
@@ -398,6 +406,7 @@ function Workspace({ account, settings, change }: WorkspaceProps) {
               <RepoView
                 {...shared}
                 data={all}
+                health={health}
                 name={route.repo}
                 todos={sorted.open}
                 client={board.client}

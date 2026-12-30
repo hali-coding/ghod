@@ -5,10 +5,12 @@ import { FINDING_TYPES, type ItemList } from '../github/types';
 import type { Copies } from '../lib/copies';
 import { isComplete } from '../lib/counts';
 import { plural } from '../lib/format';
+import type { HealthMap } from '../lib/health';
 import { visiblePulls } from '../lib/pullTypes';
 import { viewHref } from '../lib/route';
 import type { ShownTodo } from '../lib/todos';
 import { FindingRow } from './FindingsView';
+import { HealthSection } from './Health';
 import { ItemRow } from './Items';
 import { Empty, Loading } from './Notice';
 import type { ViewProps } from './PullsView';
@@ -57,8 +59,10 @@ export function RepoView({
   canMark,
   copies,
   running,
+  health,
   onMark,
 }: ViewProps & {
+  health: HealthMap;
   name: string;
   todos: ShownTodo[];
   client: Client | null;
@@ -146,6 +150,7 @@ export function RepoView({
           shown. <a href={viewHref(account, 'repos')}>Load more repositories</a> to include it.
         </Empty>
       )}
+      <HealthSection health={health[fullName]} openKey={openKey} />
       {own.length > 0 && (
         <section>
           <h2>Todos</h2>

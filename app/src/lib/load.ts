@@ -9,9 +9,17 @@ import {
   getViewer,
   isLeftOut,
 } from '../github/api';
-import { type Client, GitHubError, RateLimitError } from '../github/client';
+import { type Client, GitHubError, isAbort, RateLimitError } from '../github/client';
 import { emptyCells, getFindings } from '../github/findings';
-import type { Account, FindingsByRepo, ItemList, Repo, Signals } from '../github/types';
+import { getHealth } from '../github/health';
+import type {
+  Account,
+  FindingsByRepo,
+  HealthByRepo,
+  ItemList,
+  Repo,
+  Signals,
+} from '../github/types';
 
 export type Problem =
   | { kind: 'not-found' }
@@ -32,6 +40,8 @@ export interface Dashboard {
   issues: ItemList | null;
   signals: Signals | null;
   findings: FindingsByRepo;
+  /** Read with a key only. */
+  health: HealthByRepo;
   problem: Problem | null;
   done: boolean;
 }
@@ -47,6 +57,7 @@ export const EMPTY: Dashboard = {
   issues: null,
   signals: null,
   findings: {},
+  health: {},
   problem: null,
   done: false,
 };
@@ -65,18 +76,28 @@ export function toProblem(error: unknown): Problem {
   return { kind: 'other', message: error instanceof Error ? error.message : String(error) };
 }
 
-export const isAbort = (error: unknown) => (error as Error | null)?.name === 'AbortError';
-
 const kept = (repos: Repo[], withLeftOut: boolean) =>
   withLeftOut ? repos : repos.filter((repo) => !isLeftOut(repo));
 
+/** Reads branches, pull requests and issues for the healthcheck, where a key allows it. */
+async function loadHealth(client: Client, repos: Repo[], update: Update) {
+  const names = repos.filter((repo) => !repo.isArchived).map((repo) => repo.fullName);
+  if (!client.hasToken) return;
+  await getHealth(client, names, (facts) =>
+    update((data) => ({ ...data, health: { ...data.health, ...facts } })),
+  );
+}
+
+/** Everything that is read for each repository. */
+export async function loadDetails(client: Client, account: Account, repos: Repo[], update: Update) {
+  await Promise.all([
+    loadFindings(client, account, repos, update),
+    loadHealth(client, repos, update),
+  ]);
+}
+
 /** Loads findings for some repositories; without a key every cell says so and nothing is sent. */
-export async function loadFindings(
-  client: Client,
-  account: Account,
-  repos: Repo[],
-  update: Update,
-) {
+async function loadFindings(client: Client, account: Account, repos: Repo[], update: Update) {
   if (repos.length === 0) return;
   const start = emptyCells(client.hasToken ? 'loading' : 'needs-key');
   update((data) => ({
@@ -130,9 +151,9 @@ export async function loadAccount(
     update((data) => ({ ...data, repos, repoPage: 1, hasMoreRepos: hasMore }));
     if (repos.length === 0) return;
 
-    const findings = loadFindings(client, account, kept(repos, withLeftOut), update);
+    const details = loadDetails(client, account, kept(repos, withLeftOut), update);
     // Handled by the await below; this only stops an early "unhandled" report.
-    findings.catch(() => undefined);
+    details.catch(() => undefined);
     let leftOut: Repo[] = [];
     if (hasMore) {
       // Those among the loaded repositories are left out without this.
@@ -148,7 +169,7 @@ export async function loadAccount(
     update((data) => ({ ...data, issues }));
     const signals = await getSignals(client, account.login, username, now);
     update((data) => ({ ...data, signals }));
-    await findings;
+    await details;
     // An open pull request can sit in a repository too quiet to be among the first 50.
     const known = new Set([
       ...repos.map((repo) => repo.fullName),
@@ -160,7 +181,7 @@ export async function loadAccount(
     if (hasMore && missing.length > 0) {
       const extra = await getReposByName(client, missing);
       update((data) => ({ ...data, repos: [...data.repos, ...extra] }));
-      await loadFindings(client, account, kept(extra, withLeftOut), update);
+      await loadDetails(client, account, kept(extra, withLeftOut), update);
     }
   } catch (error) {
     if (isAbort(error)) return;
@@ -187,5 +208,5 @@ export async function loadMoreRepos(
     repoPage: page,
     hasMoreRepos: hasMore,
   }));
-  await loadFindings(client, current.account, kept(fresh, withLeftOut), update);
+  await loadDetails(client, current.account, kept(fresh, withLeftOut), update);
 }

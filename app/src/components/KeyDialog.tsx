@@ -5,6 +5,7 @@ import {
   type CheckResult,
   checkKey,
   createKeyUrl,
+  DEFAULT_PERMISSIONS,
   isBadKey,
   type KeyReport,
   looksLikeKey,
@@ -35,7 +36,7 @@ export function KeyDialog(props: KeyDialogProps) {
   const { account, currentKey } = props;
   const dialog = useRef<HTMLDialogElement>(null);
   const id = useId();
-  const [chosen, setChosen] = useState<PermissionId[]>(PERMISSIONS.map((one) => one.id));
+  const [chosen, setChosen] = useState<PermissionId[]>(DEFAULT_PERMISSIONS);
   const [days, setDays] = useState(30);
   const [key, setKey] = useState('');
   const [remember, setRemember] = useState(false);
@@ -124,6 +125,10 @@ export function KeyDialog(props: KeyDialogProps) {
                 </label>
               ))}
             </fieldset>
+            <p className="hint">
+              Contents is only for checking branches in private repositories. It also lets the key
+              read their code. Without it, everything else works.
+            </p>
             <label className="inline">
               Expires after
               <select value={days} onChange={(event) => setDays(Number(event.target.value))}>

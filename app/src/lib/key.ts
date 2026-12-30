@@ -13,8 +13,13 @@ export const PERMISSIONS = [
     path: 'secret-scanning/alerts',
   },
   { id: 'actions', label: 'Actions', path: 'actions/runs' },
+  { id: 'contents', label: 'Contents (optional)', path: 'branches' },
 ] as const;
 export type PermissionId = (typeof PERMISSIONS)[number]['id'];
+/** Contents also opens the code, so it is left for the person to tick. */
+export const DEFAULT_PERMISSIONS: PermissionId[] = PERMISSIONS.map((one) => one.id).filter(
+  (id) => id !== 'contents',
+);
 
 /** GitHub's token page with everything it accepts from a link already filled in. */
 export function createKeyUrl(account: string, permissions: PermissionId[], days: number): string {
@@ -55,7 +60,8 @@ export async function checkKey(client: Client, viewer: string, repos: Repo[]): P
         await client.get(
           `/repos/${target.fullName}/${path}?per_page=1${path.startsWith('secret') ? '&hide_secret=true' : ''}`,
         );
-        const open = id === 'pull_requests' || id === 'issues' || id === 'actions';
+        const open =
+          id === 'pull_requests' || id === 'issues' || id === 'actions' || id === 'contents';
         result = open && !target.isPrivate ? 'public-only' : 'works';
       } catch (error) {
         if (error instanceof RateLimitError) throw error;

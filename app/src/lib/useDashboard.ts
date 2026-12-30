@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getForks, getHeadCommit, isLeftOut, isRunning, searchByName } from '../github/api';
-import { type Client, createClient, type Limits, RateLimitError } from '../github/client';
+import { type Client, createClient, isAbort, type Limits, RateLimitError } from '../github/client';
 import { pool } from '../github/findings';
 import type { Repo } from '../github/types';
 import { type Copies, canBeCopy, readOriginals, searchGroups } from './copies';
@@ -8,9 +8,8 @@ import { includeLeftOut } from './forks';
 import {
   type Dashboard,
   EMPTY,
-  isAbort,
   loadAccount,
-  loadFindings,
+  loadDetails,
   loadMoreRepos,
   toProblem,
   type Update,
@@ -75,7 +74,8 @@ export function useDashboard(
       if (live) setData(change);
     };
     if (cached && !refresh && Date.now() - cached.at < FRESH) {
-      setData(cached.value);
+      // A result saved by an older version can lack a newer part.
+      setData({ ...EMPTY, ...cached.value });
       setReadAt(cached.at);
     } else {
       let result = EMPTY;
@@ -93,7 +93,7 @@ export function useDashboard(
         } else if (result.problem.kind === 'limit' || result.problem.kind === 'offline') {
           // Older results beat an empty page, as long as the page says how old they are.
           if (cached) {
-            setData({ ...cached.value, problem: result.problem });
+            setData({ ...EMPTY, ...cached.value, problem: result.problem });
             setReadAt(cached.at);
           }
         }
@@ -133,7 +133,7 @@ export function useDashboard(
     );
     if (unread.length === 0) return;
     const apply = update.current;
-    loadFindings(current, data.account, unread, apply).catch((error) => {
+    loadDetails(current, data.account, unread, apply).catch((error) => {
       if (!isAbort(error)) apply((value) => ({ ...value, problem: toProblem(error) }));
     });
   }, [withLeftOut, data]);

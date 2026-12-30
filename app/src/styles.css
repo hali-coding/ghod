@@ -745,6 +745,46 @@ input[type="checkbox"] {
   grid-column: span 3;
 }
 
+/* Healthcheck */
+.health {
+  padding: 1px 7px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.health.attention {
+  background: var(--warn-soft);
+  color: var(--warn-ink);
+}
+.health.critical {
+  border: 1px solid var(--critical);
+  color: var(--critical);
+}
+.health.sos {
+  background: var(--critical);
+  color: var(--surface);
+}
+.checks {
+  margin: 8px 0;
+}
+.checks li {
+  display: grid;
+  grid-template-columns: minmax(0, 180px) minmax(0, 120px) minmax(0, 1fr);
+  gap: 4px 16px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+
+@media (max-width: 640px) {
+  .checks li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .checks li > :last-child {
+    grid-column: span 2;
+  }
+}
+
 /* Findings and todos */
 .severity,
 .reason {

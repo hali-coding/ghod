@@ -4,6 +4,7 @@ import type {
   FindingCell,
   FindingsByRepo,
   FindingType,
+  HealthByRepo,
   Item,
   ItemList,
   Repo,
@@ -163,6 +164,31 @@ export function sampleDashboard(now = Date.now()): Dashboard {
     };
   }
 
+  // Days since the last commit on each branch besides the default one.
+  const branches: Record<string, number[]> = {
+    'checkout-web': [0, 1, 1, 2, 3, 4, 6, 8, 11, 15, 21, 27],
+    'payments-api': [0, 2, 9, 34, 131],
+    'design-tokens': [1, 3],
+    'data-pipeline': [2, 12],
+    'ios-app': [1, 5, 46],
+    docs: [3, 62],
+  };
+  const health: HealthByRepo = {};
+  for (const [name] of REPOS) {
+    const open = (rows: PullRow[]) => {
+      const hours = rows.filter(([repo]) => repo === name).map((row) => row[3]);
+      return { count: hours.length, oldest: hours.length ? ago(Math.max(...hours)) : null };
+    };
+    health[`${OWNER}/${name}`] = {
+      pulls: open(PULLS),
+      issues: open(ISSUES),
+      branches:
+        name === 'infra'
+          ? 'no-access'
+          : { dates: (branches[name] ?? []).map((days) => ago(days * 24)), complete: true },
+    };
+  }
+
   const count = (items: Item[], repo: string) =>
     items.filter((item) => item.repo === `${OWNER}/${repo}`).length;
   return {
@@ -206,6 +232,7 @@ export function sampleDashboard(now = Date.now()): Dashboard {
       stale: flagged('stale'),
     },
     findings,
+    health,
     problem: null,
     done: true,
   };

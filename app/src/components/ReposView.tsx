@@ -10,11 +10,13 @@ import {
 import { countFindings, countRepo } from '../lib/counts';
 import { matchRepo } from '../lib/filter';
 import { plural, timeAgo } from '../lib/format';
+import type { HealthMap } from '../lib/health';
 import type { Dashboard } from '../lib/load';
 import type { ShownTypes } from '../lib/pullTypes';
 import { repoHref } from '../lib/route';
 import { type RepoSort, sortRepos } from '../lib/sort';
 import { ForkSwitch } from './ForkSwitch';
+import { HealthBadge, HealthHint } from './Health';
 import { SearchBox } from './Items';
 import { Icon } from './icons';
 import { Empty, Loading } from './Notice';
@@ -163,12 +165,16 @@ export function ReposView({
   showTypes,
   forks,
   running,
+  health,
+  hasKey,
   leftOut,
   showLeftOut,
   loadingMore,
   onMore,
   openKey,
 }: ViewProps & {
+  health: HealthMap;
+  hasKey: boolean;
   leftOut: number;
   showLeftOut: boolean;
   loadingMore: boolean;
@@ -181,6 +187,7 @@ export function ReposView({
     sort,
     data,
     showTypes,
+    health,
   );
   const needsKey = Object.values(data.findings).some((c) => c.dependabot.state === 'needs-key');
   return (
@@ -207,9 +214,11 @@ export function ReposView({
           <option value="pushed">Most active</option>
           <option value="open">Most open work</option>
           <option value="findings">Most findings</option>
+          <option value="health">Health, worst first</option>
           <option value="name">Name</option>
         </select>
       </div>
+      <HealthHint repos={data.repos} health={health} hasKey={hasKey} openKey={openKey} />
       {leftOut > 0 && (
         <p className="hint">
           {showLeftOut
@@ -236,6 +245,7 @@ export function ReposView({
                 <a href={repoHref(account, repo.name)}>{repo.name}</a>
                 <RepoMarks repo={repo} running={running} />
                 <RepoTags repo={repo} />
+                <HealthBadge health={health[repo.fullName]} />
               </p>
               {repo.description && <p className="repo-desc">{repo.description}</p>}
               <p className="meta">
