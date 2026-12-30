@@ -6,6 +6,7 @@ import type { Copies } from './copies';
 import { isComplete } from './counts';
 import { countForks, excludeRepos, forkNames, markForks } from './forks';
 import { EMPTY } from './load';
+import { DEFAULT_TYPES } from './pullTypes';
 
 const mine = pull(1);
 const forked = pull(2, { repo: 'acme/vite' });
@@ -52,7 +53,7 @@ it('asks GitHub for all forks, page by page', async () => {
 
 it('counts what forks add to each view, and says 0 only when sure', () => {
   const forks = forkNames(data, []);
-  const known = { showDependabot: true, allForksKnown: true };
+  const known = { showTypes: DEFAULT_TYPES, allForksKnown: true };
   const done = { ...data, done: true };
   expect(countForks(done, forks, [], known)).toMatchObject({
     repos: 1,

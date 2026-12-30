@@ -3,7 +3,9 @@ import { getRepoItems } from '../github/api';
 import type { Client } from '../github/client';
 import { FINDING_TYPES, type ItemList } from '../github/types';
 import type { Copies } from '../lib/copies';
-import { isComplete, visiblePulls } from '../lib/counts';
+import { isComplete } from '../lib/counts';
+import { plural } from '../lib/format';
+import { visiblePulls } from '../lib/pullTypes';
 import { viewHref } from '../lib/route';
 import type { ShownTodo } from '../lib/todos';
 import { FindingRow } from './FindingsView';
@@ -47,7 +49,7 @@ function useRepoItems(
 export function RepoView({
   account,
   data,
-  showDependabot,
+  showTypes,
   openKey,
   name,
   todos,
@@ -74,7 +76,7 @@ export function RepoView({
   const own = todos.filter((todo) => todo.repo === fullName);
 
   const itemSection = (title: string, list: ItemList | 'loading' | 'failed', none: string) => {
-    const items = typeof list === 'string' ? [] : visiblePulls(list.items, showDependabot);
+    const items = typeof list === 'string' ? [] : visiblePulls(list.items, showTypes);
     const hidden = typeof list === 'string' ? 0 : list.items.length - items.length;
     return (
       <section>
@@ -82,7 +84,11 @@ export function RepoView({
         {list === 'loading' && <Loading rows={3} label={`Loading ${title.toLowerCase()}`} />}
         {list === 'failed' && <Empty>Could not be read. Try refreshing in a minute.</Empty>}
         {typeof list !== 'string' && items.length === 0 && (
-          <Empty>{hidden ? `${hidden} from Dependabot hidden.` : none}</Empty>
+          <Empty>
+            {hidden
+              ? `${plural(hidden, 'pull request')} hidden by the choices under Show on the Pull requests tab.`
+              : none}
+          </Empty>
         )}
         <ul className="items">
           {items.map((item) => (
@@ -133,7 +139,7 @@ export function RepoView({
           </a>
         </p>
       )}
-      {repo && <Counters repo={repo} data={data} showDependabot={showDependabot} />}
+      {repo && <Counters repo={repo} data={data} showTypes={showTypes} />}
       {!repo && data.done && (
         <Empty>
           This repository is not among the {data.repos.length} loaded, so its findings are not

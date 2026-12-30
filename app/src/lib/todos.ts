@@ -1,6 +1,7 @@
 import type { Item, ItemList, SignalName, Signals } from '../github/types';
 import { FINDING_TYPES, type Finding, type FindingsByRepo } from '../github/types';
 import { isComplete } from './counts';
+import { type ShownTypes, visiblePulls } from './pullTypes';
 
 export type Reason = SignalName | 'finding-high' | 'finding-critical';
 
@@ -49,12 +50,11 @@ export const STALE_ID = 'stale';
 export function buildTodos(
   signals: Signals,
   findings: FindingsByRepo,
-  options: { login: string; showDependabot: boolean; staleUrl: string },
+  options: { login: string; showTypes: ShownTypes; staleUrl: string },
 ): Todo[] {
   const pulls = new Map<string, Todo>();
   for (const reason of ['failing', 'changes', 'review', 'ready'] as const) {
-    for (const item of signals[reason]?.items ?? []) {
-      if (item.isDependabot && !options.showDependabot) continue;
+    for (const item of visiblePulls(signals[reason]?.items ?? [], options.showTypes)) {
       const id = pullId(item);
       const known = pulls.get(id);
       if (known) {
@@ -97,7 +97,7 @@ export function buildTodos(
     }
   }
 
-  const stale = staleCount(signals.stale, options.showDependabot);
+  const stale = staleCount(signals.stale, options.showTypes);
   if (stale > 0) {
     todos.push({
       id: STALE_ID,
@@ -115,11 +115,10 @@ export function buildTodos(
   return todos;
 }
 
-function staleCount(list: ItemList | undefined, showDependabot: boolean): number {
+function staleCount(list: ItemList | undefined, showTypes: ShownTypes): number {
   if (!list) return 0;
-  // Beyond the first 100 only GitHub's total is known, which includes Dependabot and forks.
-  if (showDependabot || !isComplete(list)) return list.total;
-  return list.items.filter((item) => !item.isDependabot).length;
+  // Beyond the first 100 only GitHub's total is known, which includes hidden types and forks.
+  return isComplete(list) ? visiblePulls(list.items, showTypes).length : list.total;
 }
 
 /** Applies the person's choices: splits off ignored todos and pins priorities to the top. */

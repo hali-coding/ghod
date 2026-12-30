@@ -39,6 +39,7 @@ const PULLS: PullRow[] = [
   ['checkout-web', 'Bump vite from 8.4.4 to 8.4.6', 'dependabot[bot]', 5, 'review'],
   ['ios-app', 'Support Dynamic Type on the order screen', 'annelie', 9, 'draft'],
   ['design-tokens', 'Add high contrast theme', 'joss', 22, 'ready'],
+  ['design-tokens', 'chore(main): release 2.4.0', 'release-bot', 26, 'autorelease: pending'],
   ['infra', 'Rotate staging certificates automatically', 'tomasz', 30, 'changes'],
   ['payments-api', 'Bump golang.org/x/net from 0.51.0 to 0.52.0', 'dependabot[bot]', 41, 'failing'],
   ['data-pipeline', 'Skip empty partitions in the nightly export', 'priyan', 55, 'ready'],
@@ -63,6 +64,7 @@ const LABELS: Record<string, string> = {
   docs: '0075ca',
   performance: 'fbca04',
   idea: 'a2eeef',
+  'autorelease: pending': 'ededed',
 };
 
 export const sampleRunning = (now = Date.now()): Running => ({

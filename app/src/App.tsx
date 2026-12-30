@@ -12,7 +12,7 @@ import { Start } from './components/Start';
 import { SwitchDialog } from './components/SwitchDialog';
 import { TodosView } from './components/TodosView';
 import { getHeadCommit, isAccountName, LEAVE_OUT, signalQueries } from './github/api';
-import { countFindings, visiblePulls } from './lib/counts';
+import { countFindings } from './lib/counts';
 import {
   countForks,
   excludeRepos,
@@ -22,6 +22,7 @@ import {
   markForks,
 } from './lib/forks';
 import type { Dashboard } from './lib/load';
+import { visiblePulls } from './lib/pullTypes';
 import { repoHref, resumeHref, SAMPLE, useRoute, type View, viewHref } from './lib/route';
 import {
   forgetKey,
@@ -104,7 +105,7 @@ function Workspace({ account, settings, change }: WorkspaceProps) {
   const [keyOpen, setKeyOpen] = useState(false);
   const [switchOpen, setSwitchOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const { showDependabot, showForks, showLeftOut } = settings;
+  const { showTypes, showForks, showLeftOut } = settings;
   const board = useDashboard(account, key, settings.username, showLeftOut);
   // Left out by their topic on GitHub, unless the settings here say to show them.
   const tagged = useMemo(() => leftOutNames(board.data), [board.data]);
@@ -161,11 +162,11 @@ function Workspace({ account, settings, change }: WorkspaceProps) {
       from.signals
         ? buildTodos(from.signals, from.findings, {
             login: found ?? account,
-            showDependabot,
+            showTypes,
             staleUrl,
           })
         : [],
-    [found, account, showDependabot, staleUrl],
+    [found, account, showTypes, staleUrl],
   );
   const todos = useMemo(() => todosFrom(data), [todosFrom, data]);
   const commits = useIgnoredCommits(board.client, choices, data.done);
@@ -174,10 +175,10 @@ function Workspace({ account, settings, change }: WorkspaceProps) {
   const forkCounts = useMemo(
     () =>
       countForks(all, forks, applyChoices(todosFrom(all), choices, commits).open, {
-        showDependabot,
+        showTypes,
         allForksKnown: copiesKnown && (!all.hasMoreRepos || otherForks !== null),
       }),
-    [all, forks, todosFrom, choices, commits, showDependabot, otherForks, copiesKnown],
+    [all, forks, todosFrom, choices, commits, showTypes, otherForks, copiesKnown],
   );
 
   const setPriority = (todo: Todo, priority: boolean) =>
@@ -223,7 +224,7 @@ function Workspace({ account, settings, change }: WorkspaceProps) {
       count: data.pulls
         ? String(
             pullsComplete
-              ? visiblePulls(data.pulls.items, showDependabot).length
+              ? visiblePulls(data.pulls.items, showTypes).length
               : data.pulls.total.toLocaleString('en'),
           )
         : null,
@@ -251,7 +252,7 @@ function Workspace({ account, settings, change }: WorkspaceProps) {
   const shared = {
     account,
     data,
-    showDependabot,
+    showTypes,
     openKey,
     running,
     forks: {
@@ -355,7 +356,7 @@ function Workspace({ account, settings, change }: WorkspaceProps) {
               <PullsView
                 {...shared}
                 todos={sorted.open}
-                onDependabot={(value) => change({ showDependabot: value })}
+                onType={(type, shown) => change({ showTypes: { ...showTypes, [type]: shown } })}
               />
             )}
             {view === 'repos' && (

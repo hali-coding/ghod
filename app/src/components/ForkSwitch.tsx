@@ -50,5 +50,5 @@ export function allInForks(
   if (forks.show || !count) return null;
   const subject =
     count === 1 ? `The only ${one} is in a fork` : `All ${plural(count, one, many)} are in forks`;
-  return `${subject}. Turn the switch on to see ${count === 1 ? 'it' : 'them'}.`;
+  return `${subject}. Turn ${view === 'pulls' ? 'on Forks under Show' : 'the switch on'} to see ${count === 1 ? 'it' : 'them'}.`;
 }

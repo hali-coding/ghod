@@ -1,6 +1,7 @@
 import type { Repo } from '../github/types';
-import { countFindings, visiblePulls } from './counts';
+import { countFindings } from './counts';
 import type { Dashboard } from './load';
+import { type ShownTypes, visiblePulls } from './pullTypes';
 
 export type RepoSort = 'pulls' | 'pushed' | 'open' | 'findings' | 'name';
 
@@ -12,7 +13,7 @@ export function sortRepos(
   unsorted: Repo[],
   sort: RepoSort,
   data: Dashboard,
-  showDependabot: boolean,
+  showTypes: ShownTypes,
 ): Repo[] {
   const repos = unsorted.toSorted((a, b) => (b.pushedAt ?? '').localeCompare(a.pushedAt ?? ''));
   if (sort === 'pushed') return repos;
@@ -24,7 +25,7 @@ export function sortRepos(
   }
   // Counted from the list itself, so a very large account still sorts by what was read.
   const pulls = new Map<string, number>();
-  for (const item of visiblePulls(data.pulls?.items ?? [], showDependabot)) {
+  for (const item of visiblePulls(data.pulls?.items ?? [], showTypes)) {
     pulls.set(item.repo, (pulls.get(item.repo) ?? 0) + 1);
   }
   const code = (repo: Repo) => data.findings[repo.fullName]?.code.findings.length ?? 0;
