@@ -5,7 +5,7 @@ import { NOW, pull } from '../test/helpers';
 import { matchItem } from './filter';
 import { timeAgo } from './format';
 import { createKeyUrl, looksLikeKey } from './key';
-import { parseRoute, SAMPLE } from './route';
+import { parseRoute, resumeHref, SAMPLE } from './route';
 import { forgetKey, loadKey, loadSettings, saveKey } from './storage';
 
 describe('filter', () => {
@@ -99,4 +99,7 @@ it('formats ages', () => {
 it('survives damaged settings', () => {
   window.localStorage.setItem('ghod:settings', '{oops');
   expect(loadSettings().theme).toBe('system');
+  window.localStorage.setItem('ghod:settings', '{"lastAccount":"acme","lastPage":null}');
+  const { lastAccount, lastPage } = loadSettings();
+  expect(resumeHref(lastAccount, lastPage)).toBe('#/acme/pulls');
 });
