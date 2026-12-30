@@ -77,7 +77,7 @@ it('asks for fewer at a time when GitHub times out', async () => {
     asked(init).includes('r1:') ? { status: 502 } : { body: { data: { r0: raw() } } },
   );
   expect(calls).toHaveLength(3);
-  expect(found['acme/b']?.pulls?.count).toBe(2);
+  expect(found['acme/b']?.pulls).toMatchObject({ count: 2 });
 });
 
 it('says so when nothing could be read, without failing the page', async () => {
@@ -89,4 +89,27 @@ it('notices the limit that GitHub reports as a success', async () => {
   const body = { errors: [{ type: 'RATE_LIMITED', message: 'limit' }] };
   vi.stubGlobal('fetch', fakeGitHub(() => ({ body })).fetch);
   await expect(createClient({ token: 'k' }).graphql('{}')).rejects.toBeInstanceOf(RateLimitError);
+});
+
+it('keeps why pull requests or issues could not be read', async () => {
+  const { found } = await read(['acme/web'], () => ({
+    body: {
+      data: { r0: raw({ pulls: null, issues: null }) },
+      errors: [{ type: 'FORBIDDEN', path: ['r0', 'pulls'], message: 'Resource not accessible' }],
+    },
+  }));
+  expect(found['acme/web']).toMatchObject({
+    pulls: 'no-access',
+    issues: 'failed',
+    branches: { complete: true },
+  });
+});
+
+it('stops at the limit instead of asking for the next repositories', async () => {
+  const github = fakeGitHub(() => ({ body: { errors: [{ type: 'RATE_LIMITED', message: '' }] } }));
+  vi.stubGlobal('fetch', github.fetch);
+  const names = Array.from({ length: 50 }, (_, index) => `acme/r${index}`);
+  const reading = getHealth(createClient({ token: 'k' }), names, () => undefined);
+  await expect(reading).rejects.toBeInstanceOf(RateLimitError);
+  expect(github.calls).toHaveLength(1);
 });

@@ -90,10 +90,11 @@ async function loadHealth(client: Client, repos: Repo[], update: Update) {
 
 /** Everything that is read for each repository. */
 export async function loadDetails(client: Client, account: Account, repos: Repo[], update: Update) {
-  await Promise.all([
-    loadFindings(client, account, repos, update),
-    loadHealth(client, repos, update),
-  ]);
+  const health = loadHealth(client, repos, update);
+  // Handled by the await below, once the findings are in as well.
+  health.catch(() => undefined);
+  await loadFindings(client, account, repos, update);
+  await health;
 }
 
 /** Loads findings for some repositories; without a key every cell says so and nothing is sent. */

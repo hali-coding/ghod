@@ -86,6 +86,28 @@ describe('with a key', () => {
   });
 });
 
+describe('with a key that lacks access', () => {
+  const data = { ...EMPTY, done: true, pulls: list([]), issues: list([]) };
+  const hidden = repo('web', { openTotal: 3, isPrivate: true });
+
+  it('does not take an empty search for no pull requests or issues', () => {
+    const health = { 'acme/web': facts({ pulls: 'no-access', issues: 'failed' }) };
+    const result = checkHealth(hidden, { ...data, health }, true, NOW);
+    expect(rule(result, 'pulls')).toMatchObject({ value: null, gap: 'no-access' });
+    expect(rule(result, 'pull-age')).toMatchObject({ value: null, gap: 'no-access' });
+    expect(rule(result, 'issues')).toMatchObject({ value: null, gap: 'failed' });
+    // Nothing at all was reported, such as after the limit ran out.
+    expect(rule(checkHealth(hidden, data, true, NOW), 'pulls')?.gap).toBe('failed');
+  });
+
+  it('still uses the lists for a public repository', () => {
+    const health = { 'acme/web': facts({ pulls: 'failed', issues: 'failed' }) };
+    const result = checkHealth(web, { ...data, health }, true, NOW);
+    expect(rule(result, 'pulls')).toMatchObject({ value: 0, gap: null });
+    expect(rule(result, 'issues')).toMatchObject({ value: 5, gap: null });
+  });
+});
+
 describe('without a key', () => {
   const issue = (number: number, days: number) =>
     pull(number, { kind: 'issue', createdAt: ago(days) });
