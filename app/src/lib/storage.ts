@@ -51,6 +51,8 @@ export function loadSettings(): Settings {
   const saved = read<Partial<Settings>>(local, 'ghod:settings') ?? {};
   // Version 1 saved its default, forks shown, even for people who never touched the switch.
   if (!saved.version) delete saved.showForks;
+  // A damaged address must not keep the page from opening.
+  if (typeof saved.lastPage !== 'string') delete saved.lastPage;
   return { ...DEFAULTS, ...saved, version: DEFAULTS.version };
 }
 export const saveSettings = (settings: Settings) => write(local, 'ghod:settings', settings);
