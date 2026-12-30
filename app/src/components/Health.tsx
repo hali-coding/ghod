@@ -8,6 +8,7 @@ import {
   type HealthMap,
   isUnchecked,
   type Level,
+  type RuleId,
 } from '../lib/health';
 
 const LEVEL_LABEL: Record<Level, string> = {
@@ -22,6 +23,15 @@ const GAP_LABEL: Record<Gap, string> = {
   'no-access': 'Not checked, the key may not read this',
   failed: 'Not checked, could not be read',
   'too-many': 'Partly checked, too many to read',
+};
+
+const PERMISSION: Record<RuleId, string> = {
+  'pull-age': 'Pull requests',
+  pulls: 'Pull requests',
+  'branch-age': 'Contents',
+  branches: 'Contents',
+  issues: 'Issues',
+  'issue-age': 'Issues',
 };
 
 const amount = (check: Check, value: number) =>
@@ -78,7 +88,7 @@ export function HealthHint({
         </>
       )}
       {refused > 0 &&
-        `Branches are not checked in ${name(refused)}: the key needs the Contents permission there. `}
+        `Not everything is checked in ${name(refused)}: the key lacks a permission there, named on the repository's page. `}
       {partly > 0 && `The healthcheck could not read everything in ${name(partly)}.`}
     </p>
   );
@@ -136,7 +146,15 @@ export function HealthSection({
         </p>
       )}
       {open.some((check) => check.gap === 'no-access') && (
-        <p className="hint">The key needs the Contents permission to check branches here.</p>
+        <p className="hint">
+          To check the rest, the key needs these permissions here:{' '}
+          {[
+            ...new Set(
+              open.filter((one) => one.gap === 'no-access').map((one) => PERMISSION[one.id]),
+            ),
+          ].join(', ')}
+          .
+        </p>
       )}
       <p className="hint">
         A branch is active for {ACTIVE_DAYS} days after its last commit. The default branch is not

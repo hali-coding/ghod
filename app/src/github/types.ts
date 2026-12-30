@@ -100,10 +100,12 @@ export interface BranchFacts {
   complete: boolean;
 }
 
-/** What a key can read for the healthcheck. Null or a word when it could not be read. */
+export type Unread = 'no-access' | 'failed';
+
+/** What a key can read for the healthcheck, or why it could not be read. */
 export interface HealthFacts {
-  pulls: OpenFacts | null;
-  issues: OpenFacts | null;
-  branches: BranchFacts | 'no-access' | 'failed';
+  pulls: OpenFacts | Unread;
+  issues: OpenFacts | Unread;
+  branches: BranchFacts | Unread;
 }
 export type HealthByRepo = Record<string, HealthFacts>;

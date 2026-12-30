@@ -1,4 +1,4 @@
-import type { Item, ItemList, Repo } from '../github/types';
+import type { Item, ItemList, OpenFacts, Repo, Unread } from '../github/types';
 import { isComplete } from './counts';
 import type { Dashboard } from './load';
 
@@ -102,24 +102,31 @@ export function checkHealth(
   const read = data.health[repo.fullName];
   const none = repo.openTotal === 0;
 
-  const pulls = read?.pulls
-    ? {
-        count: known(read.pulls.count),
-        age: known(read.pulls.oldest === null ? null : days(read.pulls.oldest, now)),
-      }
-    : fromList(data.pulls, repo, none ? 0 : null, now, data.done);
+  const open = (
+    facts: OpenFacts | Unread | undefined,
+    list: ItemList | null,
+    total: number | null,
+  ) => {
+    if (facts && typeof facts !== 'string') {
+      const age = facts.oldest === null ? null : days(facts.oldest, now);
+      return { count: known(facts.count), age: known(age) };
+    }
+    // A search leaves out what the key may not read without saying so, which would look like none.
+    if (repo.isPrivate && total !== 0) {
+      const gap = facts ?? (data.done ? 'failed' : 'loading');
+      return { count: unknown(gap), age: unknown(gap) };
+    }
+    return fromList(list, repo, total, now, data.done);
+  };
+
+  const pulls = open(read?.pulls, data.pulls, none ? 0 : null);
   // GitHub's total covers both kinds, so the rest are issues once every pull request is known.
   const issueTotal = none
     ? 0
     : pulls.count.gap === null && pulls.count.value !== null
       ? Math.max(0, repo.openTotal - pulls.count.value)
       : null;
-  const issues = read?.issues
-    ? {
-        count: known(read.issues.count),
-        age: known(read.issues.oldest === null ? null : days(read.issues.oldest, now)),
-      }
-    : fromList(data.issues, repo, issueTotal, now, data.done);
+  const issues = open(read?.issues, data.issues, issueTotal);
 
   let branchAge: Fact;
   let active: Fact;
@@ -132,7 +139,7 @@ export function checkHealth(
     const gap = !hasKey
       ? 'needs-key'
       : read
-        ? (read.branches as 'no-access' | 'failed')
+        ? (read.branches as Unread)
         : data.done
           ? 'failed'
           : 'loading';

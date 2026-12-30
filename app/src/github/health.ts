@@ -1,5 +1,5 @@
-import { type Client, GitHubError, isAbort } from './client';
-import type { BranchFacts, HealthFacts, OpenFacts } from './types';
+import { type Client, GitHubError, isAbort, RateLimitError } from './client';
+import type { BranchFacts, HealthFacts, OpenFacts, Unread } from './types';
 
 /** Three lists per repository, so 25 repositories stay under GitHub's 100 lists for one point. */
 export const HEALTH_BATCH = 25;
@@ -47,10 +47,13 @@ r0: repository(${target(name)}) {
 }
 }`;
 
-const FAILED: HealthFacts = { pulls: null, issues: null, branches: 'failed' };
+const unread = (why: Unread): HealthFacts => ({ pulls: why, issues: why, branches: why });
 
-const toOpen = (raw: RawOpen | null): OpenFacts | null =>
-  raw && { count: raw.totalCount, oldest: raw.nodes[0]?.createdAt ?? null };
+/** These end the whole reading. Anything else costs only the repositories asked about. */
+const mustStop = (error: unknown) => isAbort(error) || error instanceof RateLimitError;
+
+const toOpen = (raw: RawOpen | null, why: Unread): OpenFacts | Unread =>
+  raw ? { count: raw.totalCount, oldest: raw.nodes[0]?.createdAt ?? null } : why;
 
 async function readBranches(client: Client, name: string, raw: RawHealth): Promise<BranchFacts> {
   const dates: string[] = [];
@@ -86,26 +89,37 @@ async function readBatch(
     );
     for (const [index, name] of names.entries()) {
       const raw = data[`r${index}`];
-      const refused = errors.some(
-        (error) => error.path?.[0] === `r${index}` && error.type === 'FORBIDDEN',
-      );
+      // An error names the part it belongs to, or the whole repository.
+      const why = (part?: string): Unread =>
+        errors.some(
+          ({ type, path }) =>
+            type === 'FORBIDDEN' &&
+            path?.[0] === `r${index}` &&
+            (path.length === 1 || path[1] === part),
+        )
+          ? 'no-access'
+          : 'failed';
       if (!raw) {
-        report({ [name]: refused ? { ...FAILED, branches: 'no-access' } : FAILED });
+        report({ [name]: unread(why()) });
         continue;
       }
       // Even the default branch missing means that they were not readable, not that there are none.
       const branches = raw.refs?.nodes.length
         ? await readBranches(client, name, raw).catch((error) => {
-            if (isAbort(error)) throw error;
+            if (mustStop(error)) throw error;
             return 'failed' as const;
           })
-        : refused
-          ? 'no-access'
-          : 'failed';
-      report({ [name]: { pulls: toOpen(raw.pulls), issues: toOpen(raw.issues), branches } });
+        : why('refs');
+      report({
+        [name]: {
+          pulls: toOpen(raw.pulls, why('pulls')),
+          issues: toOpen(raw.issues, why('issues')),
+          branches,
+        },
+      });
     }
   } catch (error) {
-    if (isAbort(error)) throw error;
+    if (mustStop(error)) throw error;
     // GitHub gives up on a query after 10 seconds. Half as many repositories may still fit.
     if (error instanceof GitHubError && error.status >= 500 && names.length > 1) {
       const half = Math.ceil(names.length / 2);
@@ -113,7 +127,7 @@ async function readBatch(
       await readBatch(client, names.slice(half), report);
       return;
     }
-    report(Object.fromEntries(names.map((name) => [name, FAILED])));
+    report(Object.fromEntries(names.map((name) => [name, unread('failed')])));
   }
 }
 

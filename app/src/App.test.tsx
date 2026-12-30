@@ -579,7 +579,7 @@ it('shows the health of each repository, with the reasons on its page', async ()
   const person = await open(`#/${SAMPLE}/repos`);
   const row = screen.getByRole('link', { name: 'payments-api' }).closest('li') as HTMLElement;
   expect(within(row).getByText('SOS').title).toContain('Oldest branch: 131 days, over 120 days');
-  expect(screen.getByText(/Branches are not checked in 1 repository/)).toBeDefined();
+  expect(screen.getByText(/Not everything is checked in 1 repository/)).toBeDefined();
   await person.selectOptions(screen.getByLabelText('Sort by'), 'health');
   const first = document.querySelector('.repo-list li') as HTMLElement;
   expect(within(first).getByRole('link', { name: 'payments-api' })).toBeDefined();
