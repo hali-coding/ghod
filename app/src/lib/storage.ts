@@ -31,6 +31,8 @@ export interface Settings {
   showLeftOut: boolean;
   username: string;
   lastAccount: string;
+  /** The address of the page last used in that account. */
+  lastPage: string;
   /** Which defaults were in place when this was saved. */
   version: number;
 }
@@ -41,6 +43,7 @@ const DEFAULTS: Settings = {
   showLeftOut: false,
   username: '',
   lastAccount: '',
+  lastPage: '',
   version: 2,
 };
 

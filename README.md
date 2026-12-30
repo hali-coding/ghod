@@ -78,6 +78,11 @@ The key stays in the current tab unless "Remember on this device" is ticked, and
 
 An organization may have to approve the token first. Until then it reads public data only.
 
+## Opening ghod again
+
+ghod opens on the account and page last used in this browser. The button beside the account name opens
+another account. A key that was not remembered on the device has to be added again.
+
 ## Limits
 
 - Without a key GitHub allows 60 requests an hour and 10 searches a minute, shared by everyone on

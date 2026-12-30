@@ -9,6 +9,7 @@ import { ReposView } from './components/ReposView';
 import { RepoView } from './components/RepoView';
 import { SettingsDialog } from './components/SettingsDialog';
 import { Start } from './components/Start';
+import { SwitchDialog } from './components/SwitchDialog';
 import { TodosView } from './components/TodosView';
 import { getHeadCommit, isAccountName, LEAVE_OUT, signalQueries } from './github/api';
 import { countFindings, visiblePulls } from './lib/counts';
@@ -21,7 +22,7 @@ import {
   markForks,
 } from './lib/forks';
 import type { Dashboard } from './lib/load';
-import { SAMPLE, useRoute, type View, viewHref } from './lib/route';
+import { repoHref, resumeHref, SAMPLE, useRoute, type View, viewHref } from './lib/route';
 import {
   forgetKey,
   loadChoices,
@@ -64,6 +65,14 @@ export function App() {
   const account =
     requested && (requested === SAMPLE || isAccountName(requested)) ? requested : null;
 
+  const resume =
+    route.page === 'start' ? resumeHref(settings.lastAccount, settings.lastPage) : null;
+  useEffect(() => {
+    // Replacing keeps the empty address out of the history, so Back does not land here again.
+    if (resume) window.location.replace(resume);
+  }, [resume]);
+
+  if (resume) return null;
   if (!account) {
     return (
       <Start
@@ -93,6 +102,7 @@ function Workspace({ account, settings, change }: WorkspaceProps) {
   const [choices, setChoices] = useState<Choices>(() => loadChoices(account));
   const [marks, setMarks] = useState(() => loadForkMarks(account));
   const [keyOpen, setKeyOpen] = useState(false);
+  const [switchOpen, setSwitchOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { showDependabot, showForks, showLeftOut } = settings;
   const board = useDashboard(account, key, settings.username, showLeftOut);
@@ -127,9 +137,13 @@ function Workspace({ account, settings, change }: WorkspaceProps) {
 
   const read = board.data;
   const found = data.account?.login;
+  const page =
+    route.page === 'repo'
+      ? repoHref(account, route.repo)
+      : viewHref(account, route.page === 'view' ? route.view : 'pulls');
   useEffect(() => {
-    if (found && !isSample) change({ lastAccount: found });
-  }, [found, isSample, change]);
+    if (found && !isSample) change({ lastAccount: found, lastPage: page });
+  }, [found, isSample, page, change]);
 
   useEffect(() => saveChoices(account, choices), [account, choices]);
   useEffect(() => saveForkMarks(account, marks), [account, marks]);
@@ -267,6 +281,7 @@ function Workspace({ account, settings, change }: WorkspaceProps) {
         onTheme={(theme) => change({ theme })}
         onRefresh={board.refresh}
         onKey={openKey}
+        onSwitch={() => setSwitchOpen(true)}
         onSettings={() => setSettingsOpen(true)}
       />
       {showViews && (
@@ -287,7 +302,9 @@ function Workspace({ account, settings, change }: WorkspaceProps) {
         {isSample && (
           <Notice tone="sample" title="Sample data">
             Everything here is invented, so you can try each view.{' '}
-            <a href="#/">Open a real account</a>
+            <button type="button" className="link" onClick={() => setSwitchOpen(true)}>
+              Open a real account
+            </button>
           </Notice>
         )}
         {data.problem && (
@@ -382,10 +399,13 @@ function Workspace({ account, settings, change }: WorkspaceProps) {
           </>
         )}
       </main>
+      {switchOpen && <SwitchDialog isSample={isSample} onClose={() => setSwitchOpen(false)} />}
       {settingsOpen && (
         <SettingsDialog
           showLeftOut={showLeftOut}
           leftOut={tagged.size}
+          hasKey={Boolean(key)}
+          limits={board.limits}
           onLeftOut={(value) => change({ showLeftOut: value })}
           onClose={() => setSettingsOpen(false)}
         />

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { isAccountName } from '../github/api';
 
 export const VIEWS = ['pulls', 'repos', 'issues', 'findings', 'todos'] as const;
 export type View = (typeof VIEWS)[number];
@@ -30,6 +31,15 @@ export function parseRoute(hash: string): Route {
 export const viewHref = (account: string, view: View) => `#/${account}/${view}`;
 export const repoHref = (account: string, repo: string) =>
   `#/${account}/repo/${encodeURIComponent(repo)}`;
+
+/** Where to carry on from last time, or null when there is nothing to resume. */
+export function resumeHref(lastAccount: string, lastPage: string): string | null {
+  if (!isAccountName(lastAccount)) return null;
+  const last = parseRoute(lastPage);
+  return last.page !== 'start' && last.account.toLowerCase() === lastAccount.toLowerCase()
+    ? lastPage
+    : viewHref(lastAccount, 'pulls');
+}
 
 export function useRoute(): Route {
   const [hash, setHash] = useState(window.location.hash);

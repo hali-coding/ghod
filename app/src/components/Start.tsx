@@ -21,7 +21,7 @@ export const Start = ({ invalid, lastAccount, theme, onTheme }: StartProps) => (
       account.
     </p>
     {invalid && <p className="field-error">“{invalid}” can't be a GitHub name.</p>}
-    <AccountForm large initial={lastAccount} />
+    <AccountForm initial={lastAccount} />
     <p className="hint">
       Public repositories need no sign-in. Add a read-only key later for private repositories and
       security findings.

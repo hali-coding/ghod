@@ -1,17 +1,28 @@
 import { useEffect, useId, useRef } from 'react';
 import { LEAVE_OUT } from '../github/api';
-import { plural } from '../lib/format';
+import type { Limits } from '../github/client';
+import { clock, plural } from '../lib/format';
 
 interface SettingsDialogProps {
   showLeftOut: boolean;
   /** How many repositories in this account have the topic, as far as ghod has read. */
   leftOut: number;
+  hasKey: boolean;
+  limits: Limits;
   onLeftOut: (show: boolean) => void;
   onClose: () => void;
 }
 
 /** Choices that are too rare for a switch in the views. */
-export function SettingsDialog({ showLeftOut, leftOut, onLeftOut, onClose }: SettingsDialogProps) {
+export function SettingsDialog({
+  showLeftOut,
+  leftOut,
+  hasKey,
+  limits,
+  onLeftOut,
+  onClose,
+}: SettingsDialogProps) {
+  const core = limits.core;
   const dialog = useRef<HTMLDialogElement>(null);
   const id = useId();
   useEffect(() => {
@@ -41,6 +52,13 @@ export function SettingsDialog({ showLeftOut, leftOut, onLeftOut, onClose }: Set
         Shows repositories with the {LEAVE_OUT} topic in every view, marked with *.{' '}
         {leftOut > 0 && `${plural(leftOut, 'repository', 'repositories')} here.`}
       </p>
+      {core && (
+        <p className="hint">
+          {core.remaining.toLocaleString('en')} of {core.limit.toLocaleString('en')} GitHub requests
+          left this hour {hasKey ? 'with your key' : 'without a key'}. Resets at{' '}
+          {clock(core.resetAt)}.
+        </p>
+      )}
     </dialog>
   );
 }

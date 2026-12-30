@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import { App } from './App';
@@ -40,6 +40,80 @@ it('opens an account from the start page', async () => {
   const person = await open('');
   await person.type(screen.getByLabelText('GitHub user or organization'), 'github.com/acme{Enter}');
   expect(window.location.hash).toBe('#/acme/pulls');
+});
+
+const acme = () =>
+  use((url) => {
+    if (url.pathname.startsWith('/users/') && !url.pathname.endsWith('/repos'))
+      return { body: rawAccount(url.pathname.split('/')[2]) };
+    if (url.pathname.endsWith('/repos')) return { body: [rawRepo('web')] };
+    return searchReply([]);
+  });
+const address = () => waitFor(() => expect(window.location.hash).not.toBe(''));
+
+it('carries on with the page last used, without the start page', async () => {
+  acme();
+  await open('#/acme/repo/web');
+  await waitFor(() => expect(loadSettings().lastPage).toBe('#/acme/repo/web'));
+  cleanup();
+  await open('');
+  await address();
+  expect(window.location.hash).toBe('#/acme/repo/web');
+  expect(await screen.findByRole('heading', { level: 1, name: /web/ })).toBeDefined();
+  expect(screen.queryByLabelText('GitHub user or organization')).toBeNull();
+});
+
+it('carries on after an update from a version that saved only the account', async () => {
+  acme();
+  window.localStorage.setItem('ghod:settings', '{"version":2,"lastAccount":"acme"}');
+  await open('');
+  await address();
+  expect(window.location.hash).toBe('#/acme/pulls');
+});
+
+it('does not carry on with sample data', async () => {
+  await open(`#/${SAMPLE}/todos`);
+  cleanup();
+  await open('');
+  expect(screen.getByLabelText('GitHub user or organization')).toBeDefined();
+});
+
+it('opens another account from the header', async () => {
+  acme();
+  const person = await open('#/acme/repos');
+  expect(screen.queryByLabelText('GitHub user or organization')).toBeNull();
+  await person.click(screen.getByRole('button', { name: 'Open another account' }));
+  await person.type(screen.getByLabelText('GitHub user or organization'), 'vitejs{Enter}');
+  expect(window.location.hash).toBe('#/vitejs/pulls');
+  await waitFor(() => expect(loadSettings().lastAccount).toBe('vitejs'));
+  expect(screen.queryByLabelText('GitHub user or organization')).toBeNull();
+});
+
+it('says how many requests are left in Settings, and in the header only when few are', async () => {
+  let remaining = '4000';
+  use((url) => {
+    const headers = {
+      'x-ratelimit-resource': 'core',
+      'x-ratelimit-limit': '5000',
+      'x-ratelimit-remaining': remaining,
+      'x-ratelimit-reset': '1900000000',
+    };
+    if (url.pathname === '/users/acme') return { body: rawAccount(), headers };
+    if (url.pathname.endsWith('/repos')) return { body: [rawRepo('web')], headers };
+    return searchReply([]);
+  });
+  const person = await open('#/acme/repos');
+  await screen.findByRole('link', { name: 'web' });
+  expect(screen.queryByText(/requests left/)).toBeNull();
+  await person.click(screen.getByRole('button', { name: 'Settings' }));
+  expect(screen.getByText(/^4,000 of 5,000 GitHub requests left/)).toBeDefined();
+  await person.click(screen.getByRole('button', { name: 'Close' }));
+  remaining = '499';
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Refresh' })).toHaveProperty('disabled', false),
+  );
+  await person.click(screen.getByRole('button', { name: 'Refresh' }));
+  expect(await screen.findByText('499 of 5,000 requests left')).toBeDefined();
 });
 
 it('starts on pull requests and lets Dependabot be hidden', async () => {
