@@ -1,11 +1,13 @@
 import type { Limits } from '../github/client';
 import { clock } from '../lib/format';
 import type { Dashboard } from '../lib/load';
-import { SAMPLE } from '../lib/route';
+import { SAMPLE, viewHref } from '../lib/route';
 import type { Theme } from '../lib/storage';
-import { AccountForm } from './AccountForm';
 import { Icon } from './icons';
 import { ThemeButton } from './ThemeButton';
+
+/** Below this share of GitHub's limit, the header says what is left. Settings always does. */
+const LOW = 0.1;
 
 interface HeaderProps {
   account: string;
@@ -17,6 +19,7 @@ interface HeaderProps {
   onTheme: (theme: Theme) => void;
   onRefresh: () => void;
   onKey: () => void;
+  onSwitch: () => void;
   onSettings: () => void;
 }
 
@@ -26,7 +29,7 @@ export function Header(props: HeaderProps) {
   const core = limits.core;
   return (
     <header className="topbar">
-      <a href="#/" className="wordmark">
+      <a href={viewHref(account, 'pulls')} className="wordmark">
         GitHub OpenDash <small>ghod</small>
       </a>
       <div className="identity">
@@ -37,10 +40,18 @@ export function Header(props: HeaderProps) {
             {data.account.kind === 'Organization' ? 'Organization' : 'Personal account'}
           </span>
         )}
+        <button
+          type="button"
+          className="button icon-only"
+          aria-label="Open another account"
+          title="Open another account"
+          onClick={props.onSwitch}
+        >
+          <Icon name="switch" />
+        </button>
       </div>
-      <AccountForm />
       <div className="topbar-tools">
-        {core && (
+        {core && core.remaining < core.limit * LOW && (
           <span
             className="muted limit"
             title={`GitHub allows ${core.limit} requests an hour ${hasKey ? 'with your key' : 'without a key'}. Resets at ${clock(core.resetAt)}.`}
@@ -76,7 +87,7 @@ export function Header(props: HeaderProps) {
           onClick={props.onKey}
         >
           <Icon name="key" />
-          {hasKey ? 'Key added' : 'Add a key'}
+          <span className="key-text">{hasKey ? 'Key added' : 'Add a key'}</span>
         </button>
       </div>
     </header>

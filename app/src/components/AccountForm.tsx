@@ -10,7 +10,7 @@ export const toAccountName = (text: string) =>
     .replace(/^@/, '')
     .replace(/[/?#].*$/, '');
 
-export function AccountForm({ initial = '', large }: { initial?: string; large?: boolean }) {
+export function AccountForm({ initial = '', onOpen }: { initial?: string; onOpen?: () => void }) {
   const [text, setText] = useState(initial);
   const [error, setError] = useState(false);
   const id = useId();
@@ -23,12 +23,11 @@ export function AccountForm({ initial = '', large }: { initial?: string; large?:
     }
     setText(name);
     window.location.hash = viewHref(name, 'pulls');
+    onOpen?.();
   };
   return (
-    <form className={large ? 'account-form large' : 'account-form'} onSubmit={submit}>
-      <label htmlFor={id} className={large ? undefined : 'visually-hidden'}>
-        GitHub user or organization
-      </label>
+    <form className="account-form" onSubmit={submit}>
+      <label htmlFor={id}>GitHub user or organization</label>
       <div className="field-row">
         <input
           id={id}
@@ -44,7 +43,7 @@ export function AccountForm({ initial = '', large }: { initial?: string; large?:
             setError(false);
           }}
         />
-        <button type="submit" className={large ? 'button primary' : 'button'}>
+        <button type="submit" className="button primary">
           Open
         </button>
       </div>
