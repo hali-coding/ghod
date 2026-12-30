@@ -72,6 +72,7 @@ The key stays in the current tab unless "Remember on this device" is ticked, and
 | Pull requests     | Pull requests           |                                                                     |
 | Issues            | Issues                  |                                                                     |
 | Running workflows | Actions                 |                                                                     |
+| Branch health     | Contents (optional)     | Only for private repositories; also lets the key read their code    |
 | Dependabot alerts | Dependabot alerts       | Write access to the repository                                      |
 | Code scanning     | Code scanning alerts    | Write access; GitHub Code Security for private repositories         |
 | Secret scanning   | Secret scanning alerts  | Repository admin; GitHub Secret Protection for private repositories |
@@ -145,6 +146,32 @@ for 30 seconds, then stays. Click it to open the repository's Actions page. Refr
 GitHub has no way to ask this for a whole account, so it costs one request per repository. ghod asks
 about the 20 most recently pushed to with a key, and 5 without. A scheduled workflow in a quieter
 repository is not noticed, and nor is one that is still queued.
+
+## Healthcheck
+
+Each repository gets the worst level that any of these reaches. Critical is twice the first limit and SOS
+twice that again:
+
+| More than                     | Needs attention | Critical | SOS |
+| ----------------------------- | --------------- | -------- | --- |
+| Days since the oldest PR      | 30              | 60       | 120 |
+| Open pull requests            | 25              | 50       | 100 |
+| Days since the oldest branch  | 30              | 60       | 120 |
+| Active branches               | 10              | 20       | 40  |
+| Open issues                   | 50              | 100      | 200 |
+| Days since the oldest issue   | 90              | 180      | 360 |
+
+Pull requests and issues age from when they were opened, branches from their last commit. A branch is
+active for 30 days after its last commit. The default branch is not counted, archived repositories are
+not checked, and pull request types hidden under **Show** still count. The limits are in
+`app/src/lib/health.ts`.
+
+Without a key, only pull requests and issues are checked, from what ghod reads anyway. GitHub has no cheap
+way to read branch dates without one. With a key, one GraphQL request covers 25 repositories, plus one
+for each further 100 branches in a repository, up to 500. These count against a separate limit of 5,000
+points an hour. Branches in private repositories also need the Contents permission.
+
+Whatever could not be checked is said to be so, and never shown as healthy.
 
 ## Todos
 

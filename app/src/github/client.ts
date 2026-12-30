@@ -7,7 +7,7 @@ export interface Limit {
   resetAt: number;
 }
 
-export type Bucket = 'core' | 'search';
+export type Bucket = 'core' | 'search' | 'graphql';
 export type Limits = Partial<Record<Bucket, Limit>>;
 
 export class GitHubError extends Error {
@@ -28,6 +28,15 @@ export class RateLimitError extends GitHubError {
     super(status, 'GitHub request limit reached');
     this.name = 'RateLimitError';
   }
+}
+
+export const isAbort = (error: unknown) => (error as Error | null)?.name === 'AbortError';
+
+/** GraphQL answers what it can and lists the rest here. */
+export interface QueryError {
+  type?: string;
+  message: string;
+  path?: (string | number)[];
 }
 
 export interface Response2<T> {
@@ -56,15 +65,17 @@ export function createClient(options: ClientOptions = {}) {
   const limits: Limits = {};
   let searchQueue: Promise<unknown> = Promise.resolve();
 
-  async function send<T>(path: string, bucket: Bucket): Promise<Response2<T>> {
+  async function send<T>(path: string, bucket: Bucket, body?: object): Promise<Response2<T>> {
     options.signal?.throwIfAborted();
     const headers: Record<string, string> = {
       Accept: 'application/vnd.github+json',
       'X-GitHub-Api-Version': '2022-11-28',
     };
     if (options.token) headers.Authorization = `Bearer ${options.token}`;
+    if (body) headers['Content-Type'] = 'application/json';
     const response = await fetch(API + path, {
       headers,
+      ...(body && { method: 'POST', body: JSON.stringify(body) }),
       signal: options.signal,
       cache: 'no-store',
     });
@@ -116,6 +127,20 @@ export function createClient(options: ClientOptions = {}) {
   return {
     hasToken: Boolean(options.token),
     get: <T>(path: string) => send<T>(path, 'core'),
+
+    /** GitHub refuses GraphQL without a key. */
+    async graphql<T>(query: string): Promise<{ data: Partial<T>; errors: QueryError[] }> {
+      const { data: reply } = await send<{ data?: T | null; errors?: QueryError[] }>(
+        '/graphql',
+        'graphql',
+        { query },
+      );
+      const errors = reply.errors ?? [];
+      // This limit is reported with status 200.
+      if (errors.some((error) => /^RATE_LIMIT/.test(error.type ?? '')))
+        throw new RateLimitError(200, limits.graphql?.resetAt ?? now() + 60_000);
+      return { data: reply.data ?? {}, errors };
+    },
 
     /** Searches run one at a time and wait for the per-minute limit instead of failing. */
     search<T>(path: string): Promise<Response2<T>> {

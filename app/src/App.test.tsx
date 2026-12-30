@@ -574,3 +574,37 @@ it('checks more repositories for running workflows with a key, and again on refr
   expect(await screen.findByRole('link', { name: /^r0: Workflow running/ })).toBeDefined();
   expect(window.sessionStorage).toHaveLength(0);
 });
+
+it('shows the health of each repository, with the reasons on its page', async () => {
+  const person = await open(`#/${SAMPLE}/repos`);
+  const row = screen.getByRole('link', { name: 'payments-api' }).closest('li') as HTMLElement;
+  expect(within(row).getByText('SOS').title).toContain('Oldest branch: 131 days, over 120 days');
+  expect(screen.getByText(/Branches are not checked in 1 repository/)).toBeDefined();
+  await person.selectOptions(screen.getByLabelText('Sort by'), 'health');
+  const first = document.querySelector('.repo-list li') as HTMLElement;
+  expect(within(first).getByRole('link', { name: 'payments-api' })).toBeDefined();
+  await go(`#/${SAMPLE}/repo/design-tokens`);
+  expect(screen.getByText('Healthy: every check passed.')).toBeDefined();
+});
+
+it('says what the healthcheck leaves out without a key, and sends nothing for it', async () => {
+  const github = acme();
+  await open('#/acme/repos');
+  expect(await screen.findByText(/Branches are not checked/)).toBeDefined();
+  await go('#/acme/repo/web');
+  expect(
+    await screen.findByText('No problem found, but not everything was checked.'),
+  ).toBeDefined();
+  expect(screen.getAllByText('Not checked, needs a key')).toHaveLength(2);
+  expect(github.paths()).not.toContain('/graphql');
+});
+
+it('leaves reading code for the person to allow', async () => {
+  acme();
+  const person = await open('#/acme/repos');
+  await person.click(await screen.findByRole('button', { name: 'Add a key' }));
+  const link = () => screen.getByRole('link', { name: 'Create API key on GitHub' });
+  expect(link().getAttribute('href')).not.toContain('contents=');
+  await person.click(screen.getByLabelText('Contents (optional)'));
+  expect(link().getAttribute('href')).toContain('contents=read');
+});
