@@ -45,6 +45,8 @@ import {
   useRunning,
 } from './lib/useDashboard';
 
+const START_TITLE = document.title;
+
 export function App() {
   const route = useRoute();
   const [settings, setSettings] = useState(loadSettings);
@@ -72,6 +74,10 @@ export function App() {
     // Replacing keeps the empty address out of the history, so Back does not land here again.
     if (resume) window.location.replace(resume);
   }, [resume]);
+
+  useEffect(() => {
+    if (!account) document.title = START_TITLE;
+  }, [account]);
 
   if (resume) return null;
   if (!account) {
@@ -145,6 +151,11 @@ function Workspace({ account, settings, change }: WorkspaceProps) {
   useEffect(() => {
     if (found && !isSample) change({ lastAccount: found, lastPage: page });
   }, [found, isSample, page, change]);
+
+  const shownName = route.page === 'repo' ? route.repo : (found ?? (isSample ? 'sample' : account));
+  useEffect(() => {
+    document.title = `ghod (${shownName})`;
+  }, [shownName]);
 
   useEffect(() => saveChoices(account, choices), [account, choices]);
   useEffect(() => saveForkMarks(account, marks), [account, marks]);

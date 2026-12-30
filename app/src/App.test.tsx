@@ -73,6 +73,16 @@ it('carries on after an update from a version that saved only the account', asyn
   expect(window.location.hash).toBe('#/acme/pulls');
 });
 
+it('names the account or repository in the browser tab', async () => {
+  acme();
+  await open('#/acme/repos');
+  expect(document.title).toBe('ghod (acme)');
+  await go('#/acme/repo/web');
+  expect(document.title).toBe('ghod (web)');
+  await go('#/acme/issues');
+  expect(document.title).toBe('ghod (acme)');
+});
+
 it('does not carry on with sample data', async () => {
   await open(`#/${SAMPLE}/todos`);
   cleanup();
