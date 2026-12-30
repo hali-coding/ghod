@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Signals } from '../github/types';
 import { finding, findingsWith, list, pull } from '../test/helpers';
+import { DEFAULT_TYPES } from './pullTypes';
 import { applyChoices, buildTodos, pruneChoices } from './todos';
 
-const options = { login: 'acme', showDependabot: true, staleUrl: 'https://github.com/search' };
+const NO_BOTS = { ...DEFAULT_TYPES, dependabot: false };
+const options = { login: 'acme', showTypes: DEFAULT_TYPES, staleUrl: 'https://github.com/search' };
 const build = (signals: Signals, found = {}, extra = {}) =>
   buildTodos(signals, found, { ...options, ...extra });
 const PR = 'pr:acme/web#1';
@@ -21,7 +23,7 @@ describe('buildTodos', () => {
     const bot = pull(1, { isDependabot: true });
     const signals = { review: list([bot]), stale: list([bot, pull(2)]) };
     expect(build(signals)).toHaveLength(2);
-    const hidden = build(signals, {}, { showDependabot: false });
+    const hidden = build(signals, {}, { showTypes: NO_BOTS });
     expect(hidden.map((todo) => todo.title)).toEqual([
       '1 pull request has had no activity for 30 days',
     ]);

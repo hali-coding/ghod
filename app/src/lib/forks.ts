@@ -1,8 +1,9 @@
 import { isLeftOut } from '../github/api';
 import type { ItemList } from '../github/types';
 import type { Copies } from './copies';
-import { countFindings, visiblePulls } from './counts';
+import { countFindings } from './counts';
 import type { Dashboard } from './load';
+import { type ShownTypes, visiblePulls } from './pullTypes';
 import type { View } from './route';
 import type { ForkMarks } from './storage';
 import type { Todo } from './todos';
@@ -69,7 +70,7 @@ export function countForks(
   data: Dashboard,
   forks: Set<string>,
   openTodos: Todo[],
-  options: { showDependabot: boolean; allForksKnown: boolean },
+  options: { showTypes: ShownTypes; allForksKnown: boolean },
 ): ForkCounts {
   const sure = data.done && options.allForksKnown;
   const inForks = (list: { repo: string | null }[]) =>
@@ -81,7 +82,7 @@ export function countForks(
   return {
     repos: count(forks.size, true),
     pulls: count(
-      inForks(visiblePulls(data.pulls?.items ?? [], options.showDependabot)),
+      inForks(visiblePulls(data.pulls?.items ?? [], options.showTypes)),
       data.pulls !== null,
     ),
     issues: count(inForks(data.issues?.items ?? []), data.issues !== null),

@@ -386,6 +386,8 @@ input[type="checkbox"] {
   margin-bottom: 16px;
 }
 .filters {
+  /* The Show panel lines up with this row, so it stays on narrow screens. */
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -516,6 +518,30 @@ input[type="checkbox"] {
   width: 7px;
   height: 7px;
   border-radius: 50%;
+}
+.show-panel {
+  position: absolute;
+  z-index: 3;
+  top: calc(100% + 6px);
+  right: 0;
+  width: min(280px, 100%);
+  max-height: min(420px, 60vh);
+  overflow-y: auto;
+  padding: 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.16);
+}
+.show-panel .switch {
+  display: flex;
+}
+.show-name {
+  flex: 1;
+}
+.show-menu .button .muted {
+  font-size: 13px;
+  font-weight: 400;
 }
 .switches {
   display: flex;

@@ -26,6 +26,8 @@ function use(handler: Handler) {
   vi.stubGlobal('fetch', github.fetch);
   return github;
 }
+const openShow = (person: ReturnType<typeof userEvent.setup>) =>
+  person.click(screen.getByRole('button', { name: /^Show/ }));
 const showForks = () =>
   window.localStorage.setItem('ghod:settings', '{"version":2,"showForks":true}');
 const go = async (hash: string) => {
@@ -116,13 +118,28 @@ it('says how many requests are left in Settings, and in the header only when few
   expect(await screen.findByText('499 of 5,000 requests left')).toBeDefined();
 });
 
-it('starts on pull requests and lets Dependabot be hidden', async () => {
+it('starts on pull requests and lets types be hidden under Show', async () => {
   const person = await open(`#/${SAMPLE}`);
   expect(screen.getByRole('heading', { name: 'Newest pull requests' })).toBeDefined();
   expect(screen.getByText('Bump vite from 8.4.4 to 8.4.6')).toBeDefined();
+  expect(screen.getByText('1 hidden')).toBeDefined();
+  await openShow(person);
   await person.click(screen.getByRole('switch', { name: /Dependabot/ }));
   expect(screen.queryByText('Bump vite from 8.4.4 to 8.4.6')).toBeNull();
-  expect(screen.getByText('2 hidden')).toBeDefined();
+  // The fork's pull request is hidden at first.
+  expect(screen.getByText('3 hidden')).toBeDefined();
+  await person.click(screen.getByRole('switch', { name: /Release PRs/ }));
+  expect(screen.queryByText('chore(main): release 2.4.0')).toBeNull();
+  expect(screen.getByText('4 hidden')).toBeDefined();
+  expect(screen.getByRole('link', { name: /^Pull requests/ }).textContent).toBe('Pull requests10');
+  expect(loadSettings().showTypes).toEqual({ dependabot: false, release: false });
+
+  await person.keyboard('{Escape}');
+  expect(screen.queryByRole('switch')).toBeNull();
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Show/ }));
+  await openShow(person);
+  await person.click(screen.getByRole('heading', { name: 'Newest pull requests' }));
+  expect(screen.queryByRole('switch')).toBeNull();
 });
 
 it('ignores, restores and prioritises a todo, and remembers it', async () => {
@@ -239,6 +256,7 @@ it('leaves forks out of every view until they are switched on, and remembers it'
   const person = await open(`#/${SAMPLE}`);
   expect(document.documentElement.dataset.theme).toBe('dark');
   expect(screen.queryByText('Backport the watcher fix')).toBeNull();
+  await openShow(person);
   await person.click(screen.getByRole('switch', { name: /Forks/ }));
   expect(screen.getByText('Backport the watcher fix')).toBeDefined();
   expect(loadSettings().showForks).toBe(true);
@@ -336,6 +354,7 @@ it('hides a pushed copy and its work without being told', async () => {
   await ready();
   expect(screen.getAllByText('Copied change').length).toBeGreaterThan(0);
   expect(searches()).toHaveLength(0);
+  await openShow(person);
 
   await person.click(screen.getByRole('switch', { name: /Forks/ }));
   expect(await screen.findByText('1 hidden')).toBeDefined();
@@ -368,7 +387,7 @@ it('says when an empty list is empty because forks are hidden', async () => {
   window.localStorage.setItem(`ghod:forks:${SAMPLE}`, JSON.stringify(Object.fromEntries(marks)));
   window.localStorage.setItem('ghod:settings', '{"showForks":false}');
   await open(`#/${SAMPLE}/pulls`);
-  expect(screen.getByText(/^All 13 open pull requests are in forks\. Turn/)).toBeDefined();
+  expect(screen.getByText(/^All 14 open pull requests are in forks\. Turn/)).toBeDefined();
   await go(`#/${SAMPLE}/issues`);
   expect(screen.getByText(/^All 7 open issues are in forks\. Turn/)).toBeDefined();
   await go(`#/${SAMPLE}/findings`);

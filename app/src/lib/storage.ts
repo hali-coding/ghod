@@ -1,4 +1,5 @@
 import type { Copies } from './copies';
+import { DEFAULT_TYPES, type ShownTypes } from './pullTypes';
 import type { Choices } from './todos';
 
 /** Browser storage can be blocked or full. ghod then works, it just forgets on reload. */
@@ -25,7 +26,8 @@ const id = (account: string) => account.toLowerCase();
 export type Theme = 'system' | 'light' | 'dark';
 export interface Settings {
   theme: Theme;
-  showDependabot: boolean;
+  /** Which types of pull request are shown. */
+  showTypes: ShownTypes;
   showForks: boolean;
   /** Shows repositories that have the topic for leaving them out. */
   showLeftOut: boolean;
@@ -38,7 +40,7 @@ export interface Settings {
 }
 const DEFAULTS: Settings = {
   theme: 'system',
-  showDependabot: true,
+  showTypes: DEFAULT_TYPES,
   showForks: false,
   showLeftOut: false,
   username: '',
@@ -48,12 +50,16 @@ const DEFAULTS: Settings = {
 };
 
 export function loadSettings(): Settings {
-  const saved = read<Partial<Settings>>(local, 'ghod:settings') ?? {};
+  const { showDependabot, ...saved } =
+    read<Partial<Settings> & { showDependabot?: boolean }>(local, 'ghod:settings') ?? {};
   // Version 1 saved its default, forks shown, even for people who never touched the switch.
   if (!saved.version) delete saved.showForks;
   // A damaged address must not keep the page from opening.
   if (typeof saved.lastPage !== 'string') delete saved.lastPage;
-  return { ...DEFAULTS, ...saved, version: DEFAULTS.version };
+  // Before there were more types, Dependabot had a setting of its own.
+  const old = showDependabot === undefined ? {} : { dependabot: showDependabot };
+  const showTypes = { ...DEFAULT_TYPES, ...old, ...saved.showTypes };
+  return { ...DEFAULTS, ...saved, showTypes, version: DEFAULTS.version };
 }
 export const saveSettings = (settings: Settings) => write(local, 'ghod:settings', settings);
 

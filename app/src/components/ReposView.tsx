@@ -11,6 +11,7 @@ import { countFindings, countRepo } from '../lib/counts';
 import { matchRepo } from '../lib/filter';
 import { plural, timeAgo } from '../lib/format';
 import type { Dashboard } from '../lib/load';
+import type { ShownTypes } from '../lib/pullTypes';
 import { repoHref } from '../lib/route';
 import { type RepoSort, sortRepos } from '../lib/sort';
 import { ForkSwitch } from './ForkSwitch';
@@ -71,15 +72,15 @@ const Cell = ({ cell, label }: { cell: FindingCell | undefined; label: string })
 export function Counters({
   repo,
   data,
-  showDependabot,
+  showTypes,
   compact,
 }: {
   repo: Repo;
   data: Dashboard;
-  showDependabot: boolean;
+  showTypes: ShownTypes;
   compact?: boolean;
 }) {
-  const counts = countRepo(repo, data.pulls, showDependabot);
+  const counts = countRepo(repo, data.pulls, showTypes);
   const cells = data.findings[repo.fullName];
   const pending = data.done ? '?' : '·';
   if (compact) {
@@ -159,7 +160,7 @@ export function RepoTags({ repo }: { repo: Repo }) {
 export function ReposView({
   account,
   data,
-  showDependabot,
+  showTypes,
   forks,
   running,
   leftOut,
@@ -179,7 +180,7 @@ export function ReposView({
     data.repos.filter((repo) => matchRepo(repo, query)),
     sort,
     data,
-    showDependabot,
+    showTypes,
   );
   const needsKey = Object.values(data.findings).some((c) => c.dependabot.state === 'needs-key');
   return (
@@ -242,7 +243,7 @@ export function ReposView({
                 {repo.pushedAt && <span>Pushed {timeAgo(repo.pushedAt)}</span>}
               </p>
             </div>
-            <Counters repo={repo} data={data} showDependabot={showDependabot} />
+            <Counters repo={repo} data={data} showTypes={showTypes} />
           </li>
         ))}
       </ul>

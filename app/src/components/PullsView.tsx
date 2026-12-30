@@ -1,22 +1,23 @@
 import { useState } from 'react';
-import { visiblePulls } from '../lib/counts';
 import { matchItem } from '../lib/filter';
 import { plural, timeAgo } from '../lib/format';
 import type { Dashboard } from '../lib/load';
+import { PULL_TYPES, type PullType, type ShownTypes, visiblePulls } from '../lib/pullTypes';
 import { repoHref, viewHref } from '../lib/route';
 import type { Running } from '../lib/running';
 import type { ShownTodo } from '../lib/todos';
-import { allInForks, type ForkState, ForkSwitch } from './ForkSwitch';
+import { allInForks, type ForkState } from './ForkSwitch';
 import { ItemRow, RepoSelect, SearchBox } from './Items';
 import { Empty, Loading } from './Notice';
 import { RepoMarks } from './RepoMarks';
 import { Counters } from './ReposView';
+import { ShowMenu, type ShowOption } from './ShowMenu';
 import { REASON_LABEL } from './TodosView';
 
 export interface ViewProps {
   account: string;
   data: Dashboard;
-  showDependabot: boolean;
+  showTypes: ShownTypes;
   openKey: () => void;
   forks: ForkState;
   running: Running;
@@ -27,18 +28,36 @@ const FIRST = 40;
 export function PullsView({
   account,
   data,
-  showDependabot,
+  showTypes,
   forks,
   running,
   todos,
-  onDependabot,
-}: ViewProps & { todos: ShownTodo[]; onDependabot: (show: boolean) => void }) {
+  onType,
+}: ViewProps & { todos: ShownTodo[]; onType: (type: PullType, shown: boolean) => void }) {
   const [query, setQuery] = useState('');
   const [repo, setRepo] = useState('');
   const [limit, setLimit] = useState(FIRST);
   const all = data.pulls?.items ?? [];
-  const bots = all.filter((item) => item.isDependabot).length;
-  const shown = visiblePulls(all, showDependabot).filter(
+  const ofShownTypes = visiblePulls(all, showTypes);
+  const hiddenByType = all.length - ofShownTypes.length;
+  const options: ShowOption[] = [
+    ...PULL_TYPES.map((type) => ({
+      id: type.id,
+      label: type.label,
+      shown: showTypes[type.id],
+      count: data.pulls && all.filter(type.matches).length,
+      onChange: (value: boolean) => onType(type.id, value),
+    })),
+    // Hidden by repository and in every view, so not one of the types.
+    {
+      id: 'forks',
+      label: 'Forks',
+      shown: forks.show,
+      count: forks.counts.pulls,
+      onChange: forks.onChange,
+    },
+  ];
+  const shown = ofShownTypes.filter(
     (item) => (!repo || item.repo === repo) && matchItem(item, query),
   );
   return (
@@ -46,28 +65,14 @@ export function PullsView({
       <section aria-labelledby="pulls-title">
         <div className="section-head">
           <h1 id="pulls-title">Newest pull requests</h1>
-          <div className="switches">
-            <ForkSwitch forks={forks} view="pulls" />
-            <label className="switch">
-              <input
-                type="checkbox"
-                role="switch"
-                aria-checked={showDependabot}
-                checked={showDependabot}
-                onChange={(event) => onDependabot(event.target.checked)}
-              />
-              Dependabot
-              {bots > 0 && (
-                <span className="muted">
-                  {bots} {showDependabot ? 'shown' : 'hidden'}
-                </span>
-              )}
-            </label>
-          </div>
         </div>
         <div className="filters">
           <SearchBox value={query} onChange={setQuery} label="Filter pull requests" />
           <RepoSelect repos={all.map((item) => item.repo)} value={repo} onChange={setRepo} />
+          <ShowMenu
+            options={options}
+            hidden={hiddenByType + (forks.show ? 0 : (forks.counts.pulls ?? 0))}
+          />
         </div>
         {!data.pulls && !data.done && <Loading label="Loading pull requests" />}
         {!data.pulls && data.done && <Empty>Pull requests could not be read.</Empty>}
@@ -76,8 +81,8 @@ export function PullsView({
             {all.length === 0
               ? (data.pulls.total === 0 && allInForks(forks, 'pulls', 'open pull request')) ||
                 'No open pull requests.'
-              : !showDependabot && bots === all.length
-                ? `All ${plural(bots, 'open pull request')} here come from Dependabot. Turn the switch on to see them.`
+              : hiddenByType === all.length
+                ? `${hiddenByType === 1 ? 'The only open pull request here is' : `All ${plural(hiddenByType, 'open pull request')} here are`} hidden. Choose what to see under Show.`
                 : 'No pull request matches the filter.'}
           </Empty>
         )}
@@ -135,7 +140,7 @@ export function PullsView({
                   <RepoMarks repo={one} running={running} />
                 </span>
                 <span className="meta">{one.pushedAt ? timeAgo(one.pushedAt) : 'No pushes'}</span>
-                <Counters repo={one} data={data} showDependabot={showDependabot} compact />
+                <Counters repo={one} data={data} showTypes={showTypes} compact />
               </li>
             ))}
           </ul>

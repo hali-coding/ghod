@@ -99,6 +99,19 @@ Repositories are sorted by open pull requests, then by code scanning findings, t
 The list holds the 50 most recently pushed to, plus up to 30 others with open pull requests, until
 more are loaded.
 
+## Choose which pull requests to show
+
+**Show** on the Pull requests tab has a switch for each type:
+
+| Type        | What it matches                                                              |
+| ----------- | ---------------------------------------------------------------------------- |
+| Dependabot  | Pull requests opened by Dependabot                                           |
+| Release PRs | Any label containing "release", such as release-please's `autorelease: pending` |
+| Forks       | Pull requests in forks, see below. This switch is in every view              |
+
+Hidden types are also left out of counts and todos. The browser remembers the choices. To add a type,
+add an entry to `PULL_TYPES` in `app/src/lib/pullTypes.ts`.
+
 ## Forks
 
 Forks are left out of every view, with their pull requests, issues, findings and todos, until the
@@ -144,7 +157,7 @@ finding gets worse, or, with a key, when new commits are pushed.
 
 ## Defaults that were guesses
 
-Dependabot pull requests are shown at first. "Most active" means most recently pushed to. Leaked
+Dependabot and release pull requests are shown at first. "Most active" means most recently pushed to. Leaked
 secrets count as high severity, since GitHub gives them none. The day limits above are in
 `src/github/api.ts`.
 
